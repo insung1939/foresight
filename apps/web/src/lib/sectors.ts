@@ -57,7 +57,7 @@ const S: Record<string, SectorInfo> = {
   "대형 코인": { icon: "🟠", short: "대표 코인", desc: "시가총액이 큰 대표 코인. 코인 중에선 덜 출렁이지만 주식보단 훨씬 크게 움직여요." },
   알트코인: { icon: "🟣", short: "중소형 코인", desc: "대표 코인이 아닌 코인. 하루에도 크게 오르내리고 상장폐지 위험도 있어요." },
   밈코인: { icon: "🐶", short: "밈 코인", desc: "인터넷 밈·유행으로 오르내리는 코인. 실체보다 화제성이 전부예요." },
-  지수: { icon: "📊", short: "시장 전체", desc: "코스피 지수를 그대로 따라가는 상품. 개별 종목 대신 시장 전체를 사요." },
+  지수: { icon: "📊", short: "시장 전체", desc: "지수(코스피 · S&P500 · 나스닥100)를 그대로 따라가는 상품. 개별 종목 대신 시장 전체를 사요." },
 };
 
 export function sectorOf(sector: string): SectorInfo {

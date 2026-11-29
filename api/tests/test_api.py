@@ -81,7 +81,7 @@ def test_full_run_daily_hides_future_and_ranks():
     r = client.post("/v1/runs", json={"mode": "daily", "nickname": "테스트개미"}).json()
     v = r["view"]
     assert v["t"] == 0 and v["season"] == season.DAILY_LEN and v["cash"] == season.START_CASH
-    assert len(v["assets"]) == sum(season.DAILY_UNIVERSE.values()) + 1  # + 코스피 ETF
+    assert len(v["assets"]) == sum(season.DAILY_UNIVERSE.values()) + 1 + 2  # + 코스피 ETF + 미국 지수 ETF 2개
     assert v["assets"][0]["code"] == season.ETF_CODE
     end = play(r["id"], buy_hot)
     fin = end["final"]
@@ -516,3 +516,22 @@ def test_client_error_report_strips_email():
         last = s.query(ClientErr).order_by(ClientErr.id.desc()).offset(1).first()
         assert "me@x.com" not in last.msg and "<email>" in last.msg
     assert "ux" in client.get("/v1/meta").json()
+
+
+def test_us_index_etfs():
+    """미국 시장이 열린 판엔 S&P500 · 나스닥100 지수 ETF 가 코스피 ETF 뒤에 붙는다(국내만·연습 판엔 없다)"""
+    p = season.pack.load()
+    assert set(p["usEtf"]) == {"SPX", "NDX"}
+    st = season.new_run("us:a", mode="free", markets=["KRX", "US"])
+    codes = [a["code"] for a in st["assets"]]
+    assert codes[:3] == ["코스피 ETF", "S&P500 ETF", "나스닥100 ETF"]
+    v = season.view(st)
+    spx = next(a for a in v["assets"] if a["code"] == "S&P500 ETF")
+    assert spx["market"] == "US" and spx["sector"] == "지수" and spx["hype"] == 0
+    assert abs(spx["price"] - 10_000) < 1  # 시작 가격을 1만 원으로 맞춘다
+    kr = season.new_run("us:b", mode="free", markets=["KRX"])
+    assert not any("S&P" in a["code"] for a in kr["assets"])
+    assert not any("S&P" in a["code"] for a in season.new_run("us:c", mode="practice")["assets"])
+    # 실제로 사고 다음 주로 넘어가도 문제없다
+    season.play_turn(st, [{"k": spx["k"], "q": 10}], 0 if st.get("pending") is not None else None)
+    assert st["pos"][spx["k"]]["qty"] == 10

@@ -1,6 +1,6 @@
 // 벽에 붙인 대형 수족관(가로 2.4m). 물고기 떼(인스턴싱) · 엔젤피시 · 꼬마 범고래(범고래 박사 카메오) ·
 // 흔들리는 해초 · 산호 · 올라가는 기포 · 물결빛(코스틱) · LED 조명. 모두 코드로 그린다(외부 파일 없음).
-import { RoundedBox } from "@react-three/drei";
+import { RoundedBox } from "./RBox";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
@@ -122,7 +122,7 @@ function School({ n = 30 }: { n?: number }) {
   });
   return (
     <instancedMesh ref={mesh} args={[geo, undefined, n]} castShadow>
-      <meshPhysicalMaterial roughness={0.3} clearcoat={0.6} />
+      <meshStandardMaterial roughness={0.3} />
     </instancedMesh>
   );
 }
@@ -154,7 +154,7 @@ function Angel({ phase, y, color }: { phase: number; y: number; color: string })
   return (
     <group ref={g}>
       <mesh geometry={geo} castShadow>
-        <meshPhysicalMaterial color={color} roughness={0.3} clearcoat={0.8} side={DoubleSide} />
+        <meshStandardMaterial color={color} roughness={0.3} side={DoubleSide} />
       </mesh>
       {[0.03, -0.02].map((x) => (
         <mesh key={x} position={[x, 0, 0]}>
@@ -181,7 +181,7 @@ function MiniOrca() {
     <group ref={g} scale={0.9}>
       <mesh scale={[0.7, 0.62, 1.8]} castShadow>
         <sphereGeometry args={[0.08, 24, 16]} />
-        <meshPhysicalMaterial color="#111318" roughness={0.25} clearcoat={1} />
+        <meshStandardMaterial color="#111318" roughness={0.25} />
       </mesh>
       <mesh position={[0, -0.025, 0.02]} scale={[0.5, 0.35, 1.5]}>
         <sphereGeometry args={[0.08, 20, 12]} />
@@ -252,7 +252,7 @@ function Bubbles({ x, n = 14 }: { x: number; n?: number }) {
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, n]}>
       <sphereGeometry args={[1, 10, 8]} />
-      <meshPhysicalMaterial color="#e7f8ff" transparent opacity={0.6} roughness={0} clearcoat={1} />
+      <meshStandardMaterial color="#e7f8ff" transparent opacity={0.6} roughness={0} />
     </instancedMesh>
   );
 }
@@ -284,7 +284,7 @@ function Coral() {
           {p.k === 1 && (
             <mesh position={[0, 0.04, 0]} scale={[1, 0.7, 1]} castShadow>
               <icosahedronGeometry args={[0.06, 1]} />
-              <meshStandardMaterial color={p.c} roughness={0.9} flatShading />
+              <meshStandardMaterial color={p.c} roughness={0.9} />
             </mesh>
           )}
           {p.k === 2 && (
@@ -376,17 +376,17 @@ export function BigAquarium() {
         {/* 물(옅은 파랑) */}
         <mesh position={[0, H / 2 - 0.03, 0]}>
           <boxGeometry args={[W - 0.02, H - 0.06, D - 0.02]} />
-          <meshPhysicalMaterial color="#5cc8ff" transparent opacity={0.12} roughness={0.05} depthWrite={false} />
+          <meshStandardMaterial color="#5cc8ff" transparent opacity={0.12} roughness={0.05} depthWrite={false} />
         </mesh>
         {/* 유리(반사) */}
         <mesh position={[0, H / 2, D / 2]}>
           <planeGeometry args={[W, H]} />
-          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.08} roughness={0} metalness={0} clearcoat={1} clearcoatRoughness={0} depthWrite={false} />
+          <meshStandardMaterial color="#ffffff" transparent opacity={0.08} roughness={0} metalness={0} depthWrite={false} />
         </mesh>
         {[-W / 2, W / 2].map((x) => (
           <mesh key={x} position={[x, H / 2, 0]}>
             <boxGeometry args={[0.012, H, D]} />
-            <meshPhysicalMaterial color="#cfefff" transparent opacity={0.2} roughness={0} depthWrite={false} />
+            <meshStandardMaterial color="#cfefff" transparent opacity={0.2} roughness={0} depthWrite={false} />
           </mesh>
         ))}
         {/* 검은 프레임 + LED 후드 */}
@@ -403,7 +403,6 @@ export function BigAquarium() {
           <planeGeometry args={[W - 0.1, 0.06]} />
           <meshBasicMaterial color="#e3f6ff" toneMapped={false} side={DoubleSide} />
         </mesh>
-        <pointLight position={[0, H - 0.1, 0]} intensity={3} distance={1.6} decay={2} color="#bde8ff" />
         {/* 방 쪽으로 번지는 푸른빛 */}
         <pointLight position={[0, H * 0.55, D / 2 + 0.35]} intensity={2.2} distance={3.2} decay={2} color="#4fc3ff" />
       </group>

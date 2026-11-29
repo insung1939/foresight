@@ -7,6 +7,7 @@
 - assets       : 게임에 나올 수 있는 종목 풀(국내·미국·코인). 업종(코드네임용), 주별 종가, 주별 언급 수(낙관/비관),
                  주별 대표 유튜브 제목(이름을 ⟦i⟧ 토큰으로 바꿔 둠), 주별 공시 제목
 - index        : 코스피 주별 종가
+- indexUS      : 미국 지수 주별 종가(SPX = S&P500, NDX = 나스닥100(QQQ))
 - channels     : 유튜버 51명. 주별 "지난주에 '오른다'고 한 종목을 이번 주 똑같이 나눠 샀다면"의 수익률(고스트 포트폴리오)
 - source       : 원천 데이터 규모(데이터 페이지용)
 
@@ -37,6 +38,7 @@ OUT = ROOT / "data" / "season.json"
 KST = timezone(timedelta(hours=9))
 
 POOL_KRX, POOL_US, POOL_CRYPTO = 110, 30, 30
+US_INDEX = {"SPX": "INDEX:SPX", "NDX": "US:QQQ"}
 FEED_FROM = date(2025, 10, 13)  # 유튜브 언급이 충분히 쌓인 첫 주(월요일)
 TITLES_PER_WEEK = 2
 
@@ -398,6 +400,8 @@ pack = {
     "weeks": [w.isoformat() for w in WEEKS],
     "feedFrom": feed0,
     "index": [round(x, 2) for x in ser["INDEX:KOSPI"]],
+    # 미국 지수(후기: 미국 지수도 사고 싶다) — S&P500 은 지수 그대로, 나스닥100 은 QQQ 종가. 미국 시장이 열린 판에만 나온다
+    "indexUS": {k: [round(x, 2) for x in ser[a]] for k, a in US_INDEX.items() if ser.get(a) and all(v for v in ser[a])},
     "assets": out_assets,
     "channels": out_ch,
     "channelNames": {k: v["name"] for k, v in channels.items()},

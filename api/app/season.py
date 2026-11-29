@@ -78,6 +78,8 @@ RULES = {
     "cap": {"name": "몰빵 방지", "desc": "한 종목이 자산의 40%를 넘으면 넘는 만큼 판다", "v": 0.40},
 }
 ETF_CODE = "코스피 ETF"
+# 미국 지수 ETF: 미국 시장이 열린 판에만, 코스피 ETF 바로 뒤에(가상 종목, 언급·공시 없음)
+US_ETFS = {"SPX": ("S&P500 ETF", "S&P500 지수 ETF"), "NDX": ("나스닥100 ETF", "나스닥100 지수 ETF")}
 
 
 def mental_tier(m: int) -> dict:
@@ -143,6 +145,12 @@ class Pack:
             self.data["etf"] = len(self.data["assets"])  # 코스피 ETF = 지수를 그대로 따라가는 가상 종목(언급·공시 없음)
             self.data["assets"].append({"id": "INDEX:KOSPI", "name": "코스피 지수 ETF", "market": "KRX", "sector": "지수",
                                         "close": self.data["index"], "m": [[0, 0, 0]] * n, "titles": [[]] * n, "disc": [[]] * n})
+            self.data["usEtf"] = {}
+            for k, closes in (self.data.get("indexUS") or {}).items():
+                if k in US_ETFS and len(closes) == n:
+                    self.data["usEtf"][k] = len(self.data["assets"])
+                    self.data["assets"].append({"id": f"INDEX:{k}", "name": US_ETFS[k][1], "market": "US", "sector": "지수",
+                                                "close": closes, "m": [[0, 0, 0]] * n, "titles": [[]] * n, "disc": [[]] * n})
         return self.data
 
     @property
@@ -258,6 +266,9 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
     order = chosen[:]
     rng.shuffle(order)
     assets.append({"i": p["etf"], "code": ETF_CODE, "scale": 10_000 / p["index"][s - 1]})  # 코스피 ETF 는 늘 맨 앞
+    if "US" in markets and mode != "practice":
+        for k, i in p.get("usEtf", {}).items():
+            assets.append({"i": i, "code": US_ETFS[k][0], "scale": 10_000 / p["assets"][i]["close"][s - 1]})
     for i in order:
         a = p["assets"][i]
         c = count.get(a["sector"], 0)

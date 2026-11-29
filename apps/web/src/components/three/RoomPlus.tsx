@@ -4,10 +4,10 @@
 //  - 복층(천장 6m · 2층 다락 · 나선 계단): 2층 서재·해먹·트레이딩 룸·지구본·황금 왕좌,
 //    1층 샹들리에·큰 나무·자쿠지·드론·슈퍼카·미끄럼틀·로켓·원통 수족관
 // 모두 코드로 그린다(외부 파일 없음). 위치는 방 크기(Layout)에 맞춰 정한다.
-import { RoundedBox } from "@react-three/drei";
+import { RoundedBox } from "./RBox";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { useMemo, useRef, type ReactNode } from "react";
-import { CanvasTexture, CatmullRomCurve3, DoubleSide, RepeatWrapping, SRGBColorSpace, TubeGeometry, Vector3, type Group, type Mesh, type PointLight } from "three";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { CanvasTexture, CatmullRomCurve3, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, TubeGeometry, Vector3, type Group, type InstancedMesh, type Mesh, type PointLight } from "three";
 import { fabric, marble, rnd, tex, useTexRepeat, woodFloor, type Layout } from "./Room3D";
 
 type V3 = [number, number, number];
@@ -16,17 +16,75 @@ const Metal = ({ c = "#2b2b30", r = 0.35 }: { c?: string; r?: number }) => <mesh
 const Gold = () => <meshStandardMaterial color="#f2c14e" metalness={1} roughness={0.22} />;
 const Glow = ({ c }: { c: string }) => <meshBasicMaterial color={c} toneMapped={false} />;
 
+/** 같은 모양 여러 개(책·크리스털)를 한 번에 그린다(인스턴싱) — 책 수백 권을 따로 그리면 느려진다 */
+export function Inst({ items, children, shadow = true }: { items: { p: V3; s: V3; c: string; rz?: number }[]; children: ReactNode; shadow?: boolean }) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const o = new Object3D();
+    const col = new Color();
+    items.forEach((b, i) => {
+      o.position.set(...b.p);
+      o.rotation.set(0, 0, b.rz ?? 0);
+      o.scale.set(...b.s);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+      m.setColorAt(i, col.set(b.c));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    m.computeBoundingSphere();
+  }, [items]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow={shadow} receiveShadow>
+      {children}
+    </instancedMesh>
+  );
+}
+
 /** 펜트하우스·복층에서 위치가 다른 가구: [펜트하우스, 복층] */
 const at = (L: Layout, pent: V3, loft: V3): V3 => (L.loft ? loft : pent);
 
 // ---------------------------------------------------------------- 복층 구조(다락 · 유리 난간 · 나선 계단)
-export function Mezzanine({ L }: { L: Layout }) {
+/** 나선 계단 중심 · 칸 수(그림과 걷는 길이 같은 값을 쓴다) */
+const stairAt = (L: Layout) => ({ SX: L.mx + 0.95, SZ: -L.hz + 1.05, N: 16 });
+const stepAngle = (i: number, N: number) => Math.PI - (N - 1 - i) * 0.42; // 마지막 칸 = π(다락 쪽)
+/** 1층 → 2층으로 걷는 점들: 계단 아래 → 칸마다 → 다락 위 */
+export function stairPath(L: Layout): Vector3[] {
+  const { SX, SZ, N } = stairAt(L);
+  const pts = [new Vector3(SX - 0.8, 0, SZ + 0.35)];
+  for (let i = 0; i < N; i++) {
+    const a = stepAngle(i, N);
+    pts.push(new Vector3(SX + Math.cos(a) * 0.5, ((i + 1) * L.MZ) / N, SZ + Math.sin(a) * 0.5));
+  }
+  pts.push(new Vector3(L.mx - 0.45, L.MZ, SZ));
+  return pts;
+}
+/** 미끄럼틀 길(그림의 관과 같은 곡선) — 첫 점이 다락 위 입구 */
+export function slidePath(L: Layout, n = 40): Vector3[] {
+  const z0 = -L.hz + L.mzD;
+  const c = new CatmullRomCurve3([
+    new Vector3(L.slideX, L.MZ + 0.25, z0 - 0.3),
+    new Vector3(L.slideX, L.MZ - 0.2, z0 + 0.5),
+    new Vector3(L.slideX + 0.9, L.MZ * 0.55, z0 + 1.4),
+    new Vector3(L.slideX + 0.2, L.MZ * 0.25, z0 + 2.3),
+    new Vector3(L.slideX - 0.3, 0.3, z0 + 3.0),
+    new Vector3(L.slideX - 0.4, 0.22, z0 + 3.5),
+  ]);
+  const pts = c.getSpacedPoints(n).map((p) => p.clone().setY(Math.max(0, p.y - 0.3)));
+  pts[0] = new Vector3(L.slideX, L.MZ, z0 - 0.5);
+  pts.push(new Vector3(L.slideX - 0.5, 0, z0 + 4.1));
+  return pts;
+}
+
+export function Mezzanine({ L, onUpper, onStairs }: { L: Layout; onUpper: (e: ThreeEvent<MouseEvent>) => void; onStairs: (e: ThreeEvent<MouseEvent>) => void }) {
   const top = useTexRepeat(woodFloor(), (L.mx + L.hx) / 1.5, L.mzD / 1.5);
   const w = L.mx + L.hx;
   const cx = (-L.hx + L.mx) / 2;
   const fz = -L.hz + L.mzD; // 다락 앞 끝
   const sx = L.slideX; // 미끄럼틀 들어가는 자리(난간 틈)
-  const glass = <meshPhysicalMaterial color="#dbe9ff" transparent opacity={0.18} roughness={0.05} side={DoubleSide} />;
+  const glass = <meshStandardMaterial color="#dbe9ff" transparent opacity={0.18} roughness={0.05} side={DoubleSide} />;
   const rail = (x0: number, x1: number, z: number) => (
     <group key={`${x0}`}>
       <mesh position={[(x0 + x1) / 2, L.MZ + 0.5, z]}>
@@ -40,16 +98,14 @@ export function Mezzanine({ L }: { L: Layout }) {
     </group>
   );
   // 나선 계단: 다락 오른쪽 끝(mx) 바로 옆. 마지막 칸이 다락 쪽(-x)을 향한다
-  const SX = L.mx + 0.95;
-  const SZ = -L.hz + 1.05;
-  const N = 16;
+  const { SX, SZ, N } = stairAt(L);
   return (
     <group>
       <mesh position={[cx, L.MZ - 0.1, -L.hz + L.mzD / 2]} castShadow receiveShadow>
         <boxGeometry args={[w, 0.2, L.mzD]} />
         <meshStandardMaterial color="#f3efe8" roughness={0.7} />
       </mesh>
-      <mesh position={[cx, L.MZ + 0.003, -L.hz + L.mzD / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[cx, L.MZ + 0.003, -L.hz + L.mzD / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow onClick={onUpper}>
         <planeGeometry args={[w, L.mzD]} />
         <meshStandardMaterial map={top} roughness={0.5} />
       </mesh>
@@ -81,13 +137,13 @@ export function Mezzanine({ L }: { L: Layout }) {
         ))}
       </group>
       {/* 나선 계단 */}
-      <group position={[SX, 0, SZ]}>
+      <group position={[SX, 0, SZ]} onClick={onStairs} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
         <mesh position={[0, (L.MZ + 1) / 2, 0]} castShadow>
           <cylinderGeometry args={[0.06, 0.06, L.MZ + 1, 16]} />
           <Metal c="#1f1f24" />
         </mesh>
         {Array.from({ length: N }, (_, i) => {
-          const a = Math.PI - (N - 1 - i) * 0.42; // 마지막 칸 = π(다락 쪽)
+          const a = stepAngle(i, N);
           const y = ((i + 1) * L.MZ) / N;
           return (
             <group key={i} position={[0, y - 0.03, 0]} rotation={[0, -a, 0]}>
@@ -149,7 +205,7 @@ function Clock({ L }: { L: Layout }) {
 }
 
 function Piggy({ L }: { L: Layout }) {
-  const pink = <meshPhysicalMaterial color="#ff9fb4" roughness={0.25} clearcoat={0.8} />;
+  const pink = <meshStandardMaterial color="#ff9fb4" roughness={0.25} />;
   return (
     <group position={[L.deskX + 0.62, 0.785, -L.hz + 0.6]} rotation={[0, -0.5, 0]} scale={0.9}>
       <mesh position={[0, 0.1, 0]} scale={[1.25, 1, 1]} castShadow>
@@ -286,13 +342,12 @@ function Neon({ L }: { L: Layout }) {
         <planeGeometry args={[1.5, 0.375]} />
         <meshBasicMaterial map={neonTex()} transparent toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 0, 0.4]} color="#ff7ac2" intensity={0.7} distance={2} />
     </group>
   );
 }
 
 function Guitar({ L }: { L: Layout }) {
-  const body = <meshPhysicalMaterial color="#c2410c" roughness={0.25} clearcoat={1} />;
+  const body = <meshStandardMaterial color="#c2410c" roughness={0.25} />;
   return (
     <group position={[L.sofaX - 1.45, 0, L.hz - 0.35]} rotation={[0, 0.5, 0]}>
       {/* 스탠드 */}
@@ -352,25 +407,25 @@ function Bar({ L }: { L: Layout }) {
       {[0.93, 1.43, 1.95].map((y) => (
         <mesh key={y} position={[0, y, -0.1]} castShadow>
           <boxGeometry args={[1.9, 0.03, 0.22]} />
-          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.35} roughness={0.05} />
+          <meshStandardMaterial color="#ffffff" transparent opacity={0.35} roughness={0.05} />
         </mesh>
       ))}
       {bottles.map((b, i) => (
         <group key={i} position={[b.x, b.y + 0.015, -0.1]}>
           <mesh position={[0, b.h / 2, 0]} castShadow>
             <cylinderGeometry args={[0.035, 0.035, b.h, 12]} />
-            <meshPhysicalMaterial color={b.c} transparent opacity={0.85} roughness={0.08} />
+            <meshStandardMaterial color={b.c} transparent opacity={0.85} roughness={0.08} />
           </mesh>
           <mesh position={[0, b.h + 0.04, 0]}>
             <cylinderGeometry args={[0.012, 0.03, 0.08, 10]} />
-            <meshPhysicalMaterial color={b.c} transparent opacity={0.85} roughness={0.08} />
+            <meshStandardMaterial color={b.c} transparent opacity={0.85} roughness={0.08} />
           </mesh>
         </group>
       ))}
       {[-0.5, 0, 0.5].map((x) => (
         <mesh key={x} position={[x, 1.0, 0.18]}>
           <cylinderGeometry args={[0.035, 0.025, 0.09, 12]} />
-          <meshPhysicalMaterial color="#fff" transparent opacity={0.4} roughness={0.05} />
+          <meshStandardMaterial color="#fff" transparent opacity={0.4} roughness={0.05} />
         </mesh>
       ))}
     </group>
@@ -464,7 +519,7 @@ function Telescope({ L }: { L: Layout }) {
 }
 
 function Massage({ L }: { L: Layout }) {
-  const leather = <meshPhysicalMaterial color="#1f1b18" roughness={0.45} clearcoat={0.4} />;
+  const leather = <meshStandardMaterial color="#1f1b18" roughness={0.45} />;
   return (
     <group position={at(L, [-0.6, 0, -1.4], [0.7, 0, -0.7])} rotation={[0, 0.75, 0]}>
       <RoundedBox args={[0.75, 0.35, 0.8]} radius={0.12} position={[0, 0.42, 0]} castShadow receiveShadow>
@@ -552,7 +607,7 @@ function FireTable({ L }: { L: Layout }) {
       {[-0.12, 0.12].map((z) => (
         <mesh key={z} position={[0, 0.55, z]}>
           <planeGeometry args={[0.9, 0.32]} />
-          <meshPhysicalMaterial color="#fff" transparent opacity={0.12} roughness={0.05} side={DoubleSide} />
+          <meshStandardMaterial color="#fff" transparent opacity={0.12} roughness={0.05} side={DoubleSide} />
         </mesh>
       ))}
       <pointLight ref={light} position={[0, 0.7, 0]} color="#ff8a3d" intensity={2.2} distance={3.5} />
@@ -775,7 +830,6 @@ function Bull({ L }: { L: Layout }) {
           <Gold />
         </mesh>
       </group>
-      <spotLight position={[0.3, 3, 0.8]} angle={0.35} penumbra={0.6} intensity={14} distance={6} color="#fff1d0" />
     </group>
   );
 }
@@ -785,7 +839,7 @@ function Library({ L }: { L: Layout }) {
   const books = useMemo(() => {
     const r = rnd(33);
     const pal = ["#7b2d26", "#2f4858", "#b5563a", "#d9b26f", "#33658a", "#55443d", "#86bbd8", "#3a5a40", "#f6ae2d", "#e9e2d6"];
-    const out: { x: number; y: number; w: number; h: number; c: string }[] = [];
+    const out: { p: V3; s: V3; c: string }[] = [];
     for (const y of [0.05, 0.5, 0.95, 1.4, 1.85]) {
       let x = -1.1;
       while (x < 1.08) {
@@ -794,7 +848,8 @@ function Library({ L }: { L: Layout }) {
           x += 0.12;
           continue;
         }
-        out.push({ x: x + w / 2, y, w, h: 0.26 + r() * 0.12, c: pal[Math.floor(r() * pal.length)] });
+        const h = 0.26 + r() * 0.12;
+        out.push({ p: [x + w / 2, y + 0.04 + h / 2, 0.02] as V3, s: [w, h, 0.22] as V3, c: pal[Math.floor(r() * pal.length)] });
         x += w + 0.004;
       }
     }
@@ -818,12 +873,10 @@ function Library({ L }: { L: Layout }) {
           <Wood c="#6b4a33" />
         </mesh>
       ))}
-      {books.map((b, i) => (
-        <mesh key={i} position={[b.x, b.y + 0.04 + b.h / 2, 0.02]} castShadow>
-          <boxGeometry args={[b.w, b.h, 0.22]} />
-          <meshStandardMaterial color={b.c} roughness={0.7} />
-        </mesh>
-      ))}
+      <Inst items={books}>
+        <boxGeometry />
+        <meshStandardMaterial roughness={0.7} />
+      </Inst>
       {/* 사다리 */}
       <group position={[0.75, 0, 0.42]} rotation={[-0.22, 0, 0]}>
         {[-0.18, 0.18].map((x) => (
@@ -1023,12 +1076,13 @@ function Throne({ L }: { L: Layout }) {
 // ---------------------------------------------------------------- 복층 1층(천장 6m)
 function Chandelier({ L }: { L: Layout }) {
   const crystals = useMemo(() => {
-    const out: { p: V3; s: number }[] = [];
+    const out: { p: V3; s: V3; c: string }[] = [];
     [0.95, 0.65, 0.35].forEach((rad, ring) => {
       const n = Math.round(rad * 26);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        out.push({ p: [Math.cos(a) * rad, -ring * 0.32 - (i % 2) * 0.08, Math.sin(a) * rad], s: 0.045 - ring * 0.006 });
+        const k = 0.045 - ring * 0.006;
+        out.push({ p: [Math.cos(a) * rad, -ring * 0.32 - (i % 2) * 0.08, Math.sin(a) * rad], s: [k, k * 1.6, k], c: "#ffffff" });
       }
     });
     return out;
@@ -1046,12 +1100,10 @@ function Chandelier({ L }: { L: Layout }) {
           <Gold />
         </mesh>
       ))}
-      {crystals.map((c, i) => (
-        <mesh key={i} position={c.p}>
-          <octahedronGeometry args={[c.s, 0]} />
-          <meshPhysicalMaterial color="#ffffff" transmission={0.6} roughness={0} ior={1.8} thickness={0.1} emissive="#fff4d6" emissiveIntensity={0.6} />
-        </mesh>
-      ))}
+      <Inst items={crystals} shadow={false}>
+        <octahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial roughness={0.05} metalness={0.2} emissive="#fff4d6" emissiveIntensity={0.7} />
+      </Inst>
       {Array.from({ length: 8 }, (_, i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
@@ -1090,7 +1142,7 @@ function BigTree({ L }: { L: Layout }) {
       {leaves.map((l, i) => (
         <mesh key={i} position={l.p} castShadow>
           <icosahedronGeometry args={[l.s, 1]} />
-          <meshStandardMaterial color={l.c} roughness={0.8} flatShading />
+          <meshStandardMaterial color={l.c} roughness={0.8} />
         </mesh>
       ))}
     </group>
@@ -1114,7 +1166,7 @@ function Jacuzzi(_: { L: Layout }) {
       </mesh>
       <mesh ref={water} position={[0, 0.52, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.94, 48]} />
-        <meshPhysicalMaterial color="#4dd4e8" transparent opacity={0.75} roughness={0.05} emissive="#15aabf" emissiveIntensity={0.35} />
+        <meshStandardMaterial color="#4dd4e8" transparent opacity={0.75} roughness={0.05} emissive="#15aabf" emissiveIntensity={0.35} />
       </mesh>
       {Array.from({ length: 10 }, (_, i) => (
         <mesh key={i} position={[Math.cos(i * 2.1) * (0.2 + (i % 4) * 0.17), 0.535, Math.sin(i * 2.1) * (0.2 + (i % 4) * 0.17)]}>
@@ -1196,8 +1248,8 @@ function Drone({ L }: { L: Layout }) {
 }
 
 function SuperCar({ L }: { L: Layout }) {
-  const paint = <meshPhysicalMaterial color="#e03131" metalness={0.6} roughness={0.25} clearcoat={1} clearcoatRoughness={0.05} />;
-  const glass = <meshPhysicalMaterial color="#111" roughness={0.05} metalness={0.5} />;
+  const paint = <meshStandardMaterial color="#e03131" metalness={0.6} roughness={0.25} />;
+  const glass = <meshStandardMaterial color="#111" roughness={0.05} metalness={0.5} />;
   return (
     <group position={[-1.6, 0, L.hz - 1.5]} rotation={[0, 0.25, 0]}>
       {/* 전시 받침(천천히 도는 무대 대신 은은한 원판) */}
@@ -1272,10 +1324,10 @@ function Slide({ L }: { L: Layout }) {
       new Vector3(L.slideX - 0.4, 0.22, z0 + 3.5),
     ]);
     return new TubeGeometry(c, 80, 0.32, 16, false);
-  }, [L]);
+  }, [L.slideX, L.MZ, L.hz, L.mzD]);
   return (
     <mesh geometry={geo} castShadow>
-      <meshPhysicalMaterial color="#fcc419" transparent opacity={0.7} roughness={0.15} clearcoat={1} side={DoubleSide} />
+      <meshStandardMaterial color="#fcc419" transparent opacity={0.55} roughness={0.15} side={DoubleSide} />
     </mesh>
   );
 }
@@ -1303,7 +1355,7 @@ function Rocket(_: { L: Layout }) {
         </mesh>
         <mesh position={[0, 1.7, 0.27]}>
           <circleGeometry args={[0.1, 24]} />
-          <meshPhysicalMaterial color="#74c0fc" roughness={0.05} emissive="#1c7ed6" emissiveIntensity={0.3} />
+          <meshStandardMaterial color="#74c0fc" roughness={0.05} emissive="#1c7ed6" emissiveIntensity={0.3} />
         </mesh>
         {[0, 1, 2].map((i) => {
           const a = (i / 3) * Math.PI * 2;
@@ -1363,7 +1415,7 @@ function TallTank({ L }: { L: Layout }) {
       </mesh>
       <mesh position={[0, (H + 0.2) / 2, 0]}>
         <cylinderGeometry args={[0.66, 0.66, H - 0.8, 40, 1, true]} />
-        <meshPhysicalMaterial color="#5fd0f0" transparent opacity={0.32} roughness={0.05} emissive="#1098ad" emissiveIntensity={0.35} side={DoubleSide} />
+        <meshStandardMaterial color="#5fd0f0" transparent opacity={0.32} roughness={0.05} emissive="#1098ad" emissiveIntensity={0.35} side={DoubleSide} />
       </mesh>
       <group ref={fish}>
         {Array.from({ length: 14 }, (_, i) => (
@@ -1373,13 +1425,12 @@ function TallTank({ L }: { L: Layout }) {
           </mesh>
         ))}
       </group>
-      <pointLight position={[0, H / 2, 0]} color="#66d9e8" intensity={2} distance={3} />
     </group>
   );
 }
 
 // ---------------------------------------------------------------- 표: 아이디 → 그림 · 개미가 서는 자리
-type Item = { id: string; C: (p: { L: Layout }) => JSX.Element; stand: (L: Layout) => [number, number] };
+type Item = { id: string; C: (p: { L: Layout }) => JSX.Element; stand: (L: Layout) => [number, number] | [number, number, number] };
 export const PLUS: Item[] = [
   { id: "clock", C: Clock, stand: (L) => [-L.hx + 1.0, L.bedZ + 1.05] },
   { id: "piggy", C: Piggy, stand: (L) => [L.deskX + 0.4, -L.hz + 1.6] },
@@ -1395,19 +1446,19 @@ export const PLUS: Item[] = [
   { id: "firetable", C: FireTable, stand: (L) => (L.loft ? [1.0, 2.8] : [0.2, 3.0]) },
   { id: "ticker", C: Ticker, stand: (L) => [L.tvX - 1.2, -L.hz + 1.4] },
   { id: "bull", C: Bull, stand: (L) => (L.loft ? [-3.8, 4.0] : [-1.3, 3.0]) },
-  { id: "library", C: Library, stand: (L) => [L.mx + 0.4, -L.hz + L.mzD + 0.5] },
-  { id: "hammock", C: Hammock, stand: (L) => [-L.hx + 1.4, -L.hz + L.mzD + 0.6] },
-  { id: "trading", C: Trading, stand: (L) => [L.mx + 0.4, -L.hz + L.mzD + 0.5] },
+  { id: "library", C: Library, stand: (L) => [-L.hx + 1.9, -L.hz + 0.95, 1] },
+  { id: "hammock", C: Hammock, stand: (L) => [-L.hx + 1.25, -L.hz + 1.8, 1] },
+  { id: "trading", C: Trading, stand: (L) => [L.mx - 1.6, -L.hz + 1.55, 1] },
   { id: "chandelier", C: Chandelier, stand: () => [0.6, 0.4] },
   { id: "tree", C: BigTree, stand: (L) => [L.hx - 1.9, -L.hz + 2.4] },
   { id: "jacuzzi", C: Jacuzzi, stand: () => [1.8, 1.2] },
   { id: "drone", C: Drone, stand: () => [0.8, 0.8] },
-  { id: "globe", C: Globe, stand: (L) => [L.mx + 0.4, -L.hz + L.mzD + 0.5] },
+  { id: "globe", C: Globe, stand: (L) => [L.mx - 1.3, -L.hz + L.mzD - 0.5, 1] },
   { id: "car", C: SuperCar, stand: (L) => [0.4, L.hz - 0.8] },
   { id: "slide", C: Slide, stand: (L) => [L.slideX - 0.4, -L.hz + L.mzD + 3.9] },
   { id: "rocket", C: Rocket, stand: () => [0.3, 1.9] },
   { id: "tank", C: TallTank, stand: () => [3.8, -1.2] },
-  { id: "throne", C: Throne, stand: (L) => [L.mx + 0.4, -L.hz + L.mzD + 0.5] },
+  { id: "throne", C: Throne, stand: (L) => [-L.hx + 3.55, -L.hz + L.mzD - 0.45, 1] },
 ];
 /** 돌아다니는 가구(누르면 한마디) */
 export function Roamers({ L, has, speak }: { L: Layout; has: (id: string) => boolean; speak: (s: string) => void }) {
@@ -1453,8 +1504,8 @@ export const LINES_PLUS: Record<string, string[]> = {
   globe: ["다음 투자처는 어디? 🌍", "세계는 넓다"],
   car: ["내 첫 슈퍼카 🏎️", "운전은… 못 해"],
   slide: ["2층에서 슈웅~ 🛝", "어른도 미끄럼틀!"],
+  duplex: ["복층이다! 🏢", "계단 올라가 볼까"],
   rocket: ["TO THE MOON 🚀", "발사 준비 완료"],
   tank: ["천장까지 수족관 🐟", "물고기 엘리베이터"],
   throne: ["황금 왕좌 👑 개미 왕국의 주인", "여기까지 오다니…!"],
-  duplex: ["복층이다! 🏢", "계단 올라가 볼까"],
 };

@@ -93,13 +93,18 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "down", label: "▼ 내린" },
   { id: "mine", label: "💼 보유" },
 ];
+const ETF_SUB: Record<string, string> = {
+  "S&P500 ETF": "미국 대표 500개 기업을 한 번에 · 미국 시장 전체",
+  "나스닥100 ETF": "미국 기술주 100개를 한 번에 · 더 크게 움직여요",
+};
 export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; onOpen: (k: string) => void }) {
   const [tab, setTab] = useState<Market | "ALL">("ALL");
   const [sort, setSort] = useState<Sort>("hype");
   const p = preview(v, orders);
   const markets = (["KRX", "US", "CRYPTO"] as Market[]).filter((m) => v.assets.some((a) => a.market === m));
-  const etf = v.assets.find((a) => a.k === v.etf);
-  let list = v.assets.filter((a) => a.k !== v.etf && (tab === "ALL" || a.market === tab));
+  // 지수 ETF(코스피 · 미국 판엔 S&P500 · 나스닥100)는 목록 위에 따로
+  const etfs = v.assets.filter((a) => a.k === v.etf || a.sector === "지수").filter((a) => tab === "ALL" || a.market === tab);
+  let list = v.assets.filter((a) => a.k !== v.etf && a.sector !== "지수" && (tab === "ALL" || a.market === tab));
   if (sort === "mine") list = list.filter((a) => p.qty[a.k] || orders.some((o) => o.k === a.k));
   list = [...list].sort((a, b) => (sort === "hype" || sort === "mine" ? b.hype - a.hype || b.chg - a.chg : sort === "up" ? b.chg - a.chg : a.chg - b.chg));
   return (
@@ -129,23 +134,24 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
       <p className="muted small mk-note">
         가격은 지난주 금요일 종가 · 보유 {p.holdCount}/{v.maxHold}종목
       </p>
-      {etf && (tab === "ALL" || tab === "KRX") && sort !== "mine" && (
-        <button className="etf-row" onClick={() => onOpen(etf.k)} data-ux="Featured Item">
-          <span className="etf-ic" aria-hidden>
-            📊
-          </span>
-          <span className="ar-name">
-            <b>
-              {etf.code} {p.qty[etf.k] ? <span className="tag held">{p.qty[etf.k].toLocaleString()}주</span> : null}
-            </b>
-            <span className="ar-sub">고민될 땐 시장 전체를 사요 · 유튜버 말 대신 지수</span>
-          </span>
-          <span className="ar-px">
-            <b>{Math.round(etf.price).toLocaleString("ko-KR")}</b>
-            <Delta x={etf.chg} />
-          </span>
-        </button>
-      )}
+      {sort !== "mine" &&
+        etfs.map((etf) => (
+          <button key={etf.k} className="etf-row" onClick={() => onOpen(etf.k)} data-ux="Featured Item">
+            <span className="etf-ic" aria-hidden>
+              {etf.market === "US" ? "🇺🇸" : "📊"}
+            </span>
+            <span className="ar-name">
+              <b>
+                {etf.code} {p.qty[etf.k] ? <span className="tag held">{p.qty[etf.k].toLocaleString()}주</span> : null}
+              </b>
+              <span className="ar-sub">{ETF_SUB[etf.code] ?? "고민될 땐 시장 전체를 사요 · 유튜버 말 대신 지수"}</span>
+            </span>
+            <span className="ar-px">
+              <b>{Math.round(etf.price).toLocaleString("ko-KR")}</b>
+              <Delta x={etf.chg} />
+            </span>
+          </button>
+        ))}
       {list.length === 0 && <p className="empty">{sort === "mine" ? "아직 담은 종목이 없어요. 🔥 화제에서 골라 보세요." : "이 시장엔 종목이 없어요."}</p>}
       <ul className="asset-list" data-tour="market" data-ux="List · Sparkline">
         {list.map((a) => {

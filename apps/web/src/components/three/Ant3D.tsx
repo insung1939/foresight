@@ -5,7 +5,7 @@ import type { Group } from "three";
 
 /** 몸: 말랑한 플라스틱 장난감 느낌(클리어코트). 동상은 금속 */
 function Body({ color, metal, r = 0.45 }: { color: string; metal: boolean; r?: number }) {
-  return metal ? <meshStandardMaterial color={color} metalness={0.9} roughness={0.28} emissive="#7a5200" emissiveIntensity={0.3} /> : <meshPhysicalMaterial color={color} roughness={r} clearcoat={0.8} clearcoatRoughness={0.25} />;
+  return metal ? <meshStandardMaterial color={color} metalness={0.9} roughness={0.28} emissive="#7a5200" emissiveIntensity={0.3} /> : <meshStandardMaterial color={color} roughness={r} />;
 }
 
 export function Ant3D({ color = "#5b3fd6", accent = "#e5383b", position = [0, 0, 0] as [number, number, number], scale = 1, mood = "calm", outfit, face = 0, onTap, walking, metal = false }: { color?: string; accent?: string; position?: [number, number, number]; scale?: number; mood?: string; outfit?: string | null; face?: number; onTap?: () => void; walking?: { current: boolean }; metal?: boolean }) {

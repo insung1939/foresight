@@ -1004,3 +1004,9 @@ span.code-chip { display: inline-flex; align-items: center; }
 @keyframes snd-eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .snd-eq i { animation: none; transform: scaleY(0.7); } }
 @media (prefers-color-scheme: dark) { .snd.off { background: #3b1414; color: #ff8787; border-color: #ff6b6b; } }
+.follow-btn { position: absolute; left: 10px; top: 10px; z-index: 5; font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1.5px solid var(--line); color: var(--text); }
+.follow-btn.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.room-loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: var(--text-2); background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 70%, transparent), transparent); pointer-events: none; animation: room-pulse 1.2s ease-in-out infinite; }
+@keyframes room-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .room-loading { animation: none; } }
+.room3d { position: relative; }

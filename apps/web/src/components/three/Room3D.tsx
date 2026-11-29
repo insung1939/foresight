@@ -2,11 +2,14 @@
 //  - 방 크기 4단계: 원룸 → 확장 공사(★20) → 펜트하우스(★40, 대리석·통유리·노을 도시) → 복층(★80, 천장 6m·2층 다락·나선 계단)
 //  - 가구 50개: 1~20번은 이 파일, 21~50번은 RoomPlus.tsx
 //  - 재질: 캔버스로 그린 원목 마루·대리석·회벽·패브릭·러그 텍스처(외부 파일 없음)
-//  - 빛: 햇빛 그림자 + 조명 반사(Lightformer 환경광) + (큰 화면) 앰비언트 오클루전·블룸·ACES 톤매핑
+//  - 빛: 햇빛 그림자(PCF, 3프레임마다 갱신) + 조명 반사(Lightformer 환경광) + ACES 톤매핑
+//  - 속도(가구 50개): 셰이더는 백그라운드 병렬 컴파일 → 종류를 40개로 줄임(물리 재질·평면 셰이딩 없앰), 책·크리스털은 인스턴싱,
+//    둥근 상자는 캐시, 반사 바닥·AO·블룸 없앰, 느리면 해상도 자동 낮춤
 //  - 놀이: 바닥을 누르면 걸어가고, 가구를 누르면 다가가 한마디, 개미·고양이를 누르면 반응, 방향키 이동
-import { ContactShadows, Environment, Html, Lightformer, MeshReflectorMaterial, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Environment, Html, Lightformer, OrbitControls, PerformanceMonitor } from "@react-three/drei";
+import { RoundedBox } from "./RBox";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CanvasTexture,
   ExtrudeGeometry,
@@ -27,9 +30,8 @@ import {
 import { CHAR_META, type CharId } from "../Characters";
 import { Ant3D } from "./Ant3D";
 import { BigAquarium, TANK } from "./Aquarium";
-import { LINES_PLUS, Mezzanine, PLUS, Roamers } from "./RoomPlus";
+import { Inst, LINES_PLUS, Mezzanine, PLUS, Roamers, slidePath, stairPath } from "./RoomPlus";
 
-const Post = lazy(() => import("./Post"));
 
 // ---------------------------------------------------------------- 결정적 난수(매번 같은 방 모양)
 export function rnd(seed: number) {
@@ -612,6 +614,7 @@ function Shelf({ L }: { L: Layout }) {
     }
     return out;
   }, []);
+  const bookItems = useMemo(() => books.map((b) => ({ p: [b.x, b.y + b.h / 2 + 0.02, 0.02] as [number, number, number], s: [b.w, b.h, 0.22] as [number, number, number], c: b.c, rz: b.lean })), [books]);
   return (
     <group position={[-L.hx + 0.78, 0, -L.hz + 0.2]}>
       {[-0.58, 0.58].map((x) => (
@@ -630,12 +633,10 @@ function Shelf({ L }: { L: Layout }) {
         <boxGeometry args={[1.16, 2.0, 0.01]} />
         <Wood c="#d8cfc0" />
       </mesh>
-      {books.map((b, i) => (
-        <mesh key={i} position={[b.x, b.y + b.h / 2 + 0.02, 0.02]} rotation={[0, 0, b.lean]} castShadow>
-          <boxGeometry args={[b.w, b.h, 0.22]} />
-          <meshStandardMaterial color={b.c} roughness={0.7} />
-        </mesh>
-      ))}
+      <Inst items={bookItems}>
+        <boxGeometry />
+        <meshStandardMaterial roughness={0.7} />
+      </Inst>
       {/* 작은 화분 */}
       <mesh position={[0.4, 1.58, 0]} castShadow>
         <cylinderGeometry args={[0.06, 0.05, 0.1, 16]} />
@@ -676,7 +677,7 @@ function Window({ L, pent }: { L: Layout; pent: boolean }) {
         </mesh>
         <mesh position={[cx, L.H / 2, -L.hz + 0.02]}>
           <planeGeometry args={[w, L.H]} />
-          <meshPhysicalMaterial color="#cfe3ff" transparent opacity={0.12} roughness={0.05} metalness={0} />
+          <meshStandardMaterial color="#cfe3ff" transparent opacity={0.12} roughness={0.05} metalness={0} />
         </mesh>
         {Array.from({ length: Math.round(w / 1.1) + 1 }, (_, i) => (
           <mesh key={i} position={[x0 + (i * w) / Math.round(w / 1.1), L.H / 2, -L.hz + 0.03]} castShadow>
@@ -706,7 +707,7 @@ function Window({ L, pent }: { L: Layout; pent: boolean }) {
       </mesh>
       <mesh position={[0, 0, 0.02]}>
         <planeGeometry args={[w, h]} />
-        <meshPhysicalMaterial color="#ffffff" transparent opacity={0.08} roughness={0.05} />
+        <meshStandardMaterial color="#ffffff" transparent opacity={0.08} roughness={0.05} />
       </mesh>
       {/* 창틀 */}
       {[
@@ -926,7 +927,7 @@ function Cabinet({ L }: { L: Layout }) {
       {[0.62, 1.12].map((y) => (
         <mesh key={y} position={[0, y, 0]}>
           <boxGeometry args={[W - 0.04, 0.015, D - 0.04]} />
-          <meshPhysicalMaterial color="#ffffff" transparent opacity={0.35} roughness={0.05} />
+          <meshStandardMaterial color="#ffffff" transparent opacity={0.35} roughness={0.05} />
         </mesh>
       ))}
       {[0.12, 0.63, 1.13].map((y, i) =>
@@ -952,13 +953,16 @@ function Cabinet({ L }: { L: Layout }) {
       {/* 유리문 */}
       <mesh position={[0, H / 2 + 0.03, D / 2]}>
         <planeGeometry args={[W - 0.04, H - 0.14]} />
-        <meshPhysicalMaterial color="#ffffff" transparent opacity={0.1} roughness={0} clearcoat={1} depthWrite={false} />
+        <meshStandardMaterial color="#ffffff" transparent opacity={0.1} roughness={0} depthWrite={false} />
       </mesh>
       <mesh position={[0, H / 2 + 0.03, D / 2 + 0.005]}>
         <boxGeometry args={[0.012, H - 0.14, 0.01]} />
         {wood}
       </mesh>
-      <pointLight position={[0, H - 0.12, 0.05]} intensity={1.5} distance={1.6} color="#fff2d0" />
+      <mesh position={[0, H - 0.1, 0.05]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[W - 0.12, 0.03]} />
+        <meshBasicMaterial color="#fff2d0" toneMapped={false} side={DoubleSide} />
+      </mesh>
     </group>
   );
 }
@@ -1098,7 +1102,7 @@ function Piano({ L }: { L: Layout }) {
     s.lineTo(-0.7, 0);
     return new ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3, curveSegments: 32 });
   }, []);
-  const gloss = <meshPhysicalMaterial color="#0d0d10" roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} />;
+  const gloss = <meshStandardMaterial color="#0d0d10" roughness={0.12} />;
   return (
     <group position={[L.hx - 1.35, 0, 0.35]} rotation={[0, -2.4, 0]}>
       <mesh geometry={body} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.62, 0]} castShadow receiveShadow>
@@ -1182,7 +1186,7 @@ function Dining({ L }: { L: Layout }) {
       })}
       <mesh position={[0, 0.84, 0]} castShadow>
         <cylinderGeometry args={[0.05, 0.07, 0.18, 20]} />
-        <meshPhysicalMaterial color="#ffffff" transparent opacity={0.4} roughness={0.05} />
+        <meshStandardMaterial color="#ffffff" transparent opacity={0.4} roughness={0.05} />
       </mesh>
       {[0, 1, 2].map((i) => (
         <mesh key={i} position={[Math.cos(i * 2) * 0.04, 0.98 + i * 0.02, Math.sin(i * 2) * 0.04]}>
@@ -1195,29 +1199,35 @@ function Dining({ L }: { L: Layout }) {
 }
 
 // ---------------------------------------------------------------- 개미(걷기 + 말풍선)
-function Walker({ color, accent, mood, outfit, target, say, onTapAnt, start }: { color: string; accent: string; mood: string; outfit?: string | null; target: { current: [number, number] }; say: string | null; onTapAnt: () => void; start: [number, number] }) {
+/** 개미가 지나갈 점들. v = 그 구간 속도(미끄럼틀은 빠르게) */
+export type Way = { p: Vector3; v?: number };
+function Walker({ color, accent, mood, outfit, route, here, say, onTapAnt, start }: { color: string; accent: string; mood: string; outfit?: string | null; route: { current: Way[] }; here: { current: Vector3 }; say: string | null; onTapAnt: () => void; start: [number, number] }) {
   const g = useRef<Group>(null);
   const walking = useRef(false);
   useFrame((_, dt) => {
     if (!g.current) return;
     const p = g.current.position;
-    const [tx, tz] = target.current;
-    const dx = tx - p.x;
-    const dz = tz - p.z;
-    const d = Math.hypot(dx, dz);
-    walking.current = d > 0.05;
-    if (walking.current) {
-      const step = Math.min(d, dt * 2.2);
-      p.x += (dx / d) * step;
-      p.z += (dz / d) * step;
-      let diff = Math.atan2(dx, dz) - g.current.rotation.y;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      g.current.rotation.y += diff * Math.min(1, dt * 10);
+    let w = route.current[0];
+    while (w && p.distanceTo(w.p) < 0.04) {
+      route.current.shift();
+      w = route.current[0];
+    }
+    walking.current = !!w;
+    if (w) {
+      const d = w.p.clone().sub(p);
+      const len = d.length();
+      p.addScaledVector(d, Math.min(1, (dt * (w.v ?? 2.2)) / len));
+      if (Math.hypot(d.x, d.z) > 0.02) {
+        let diff = Math.atan2(d.x, d.z) - g.current.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        g.current.rotation.y += diff * Math.min(1, dt * 10);
+      }
     } else {
       let diff = 0.75 - g.current.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.current.rotation.y += diff * Math.min(1, dt * 2);
     }
+    here.current.copy(p);
   });
   return (
     <group ref={g} position={[start[0], 0, start[1]]}>
@@ -1229,6 +1239,78 @@ function Walker({ color, accent, mood, outfit, target, say, onTapAnt, start }: {
       )}
     </group>
   );
+}
+
+/** 첫 그림 전에 셰이더를 병렬로 컴파일(KHR_parallel_shader_compile) → 화면이 멈추지 않고 '꾸미는 중' 표시가 돈다 */
+function Warmup({ onReady }: { onReady: () => void }) {
+  const { gl, scene, camera, invalidate } = useThree();
+  useEffect(() => {
+    let dead = false;
+    const id = requestAnimationFrame(async () => {
+      // 그림자 받기 여부도 셰이더를 둘로 나눈다 → 모두 받게 맞춰 종류를 줄인다
+      scene.traverse((o) => {
+        if ((o as { isMesh?: boolean }).isMesh) o.receiveShadow = true;
+      });
+      try {
+        await (gl as unknown as { compileAsync?: (s: unknown, c: unknown) => Promise<void> }).compileAsync?.(scene, camera);
+      } catch {
+        /* 못 해도 그냥 그린다 */
+      }
+      if (!dead) {
+        onReady();
+        invalidate();
+      }
+    });
+    return () => {
+      dead = true;
+      cancelAnimationFrame(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+
+/** 그림자 지도는 3프레임에 한 번만 다시 그린다(가구 50개 × 매 프레임은 무겁다) */
+function ShadowThrottle({ every = 3 }: { every?: number }) {
+  const gl = useThree((s) => s.gl);
+  const n = useRef(0);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    return () => {
+      gl.shadowMap.autoUpdate = true;
+    };
+  }, [gl]);
+  useFrame(() => {
+    if (++n.current % every === 0) gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}
+
+/** 따라가기 카메라(GTA 처럼): 둘러보기 중심이 개미를 부드럽게 쫓고, 카메라도 같이 움직인다 */
+function Follow({ here, on }: { here: { current: Vector3 }; on: boolean }) {
+  const controls = useThree((s) => s.controls) as unknown as { target: Vector3; update: () => void } | null;
+  const camera = useThree((s) => s.camera);
+  const first = useRef(true);
+  useEffect(() => {
+    first.current = true;
+  }, [on]);
+  useFrame(() => {
+    if (!on || !controls) return;
+    const want = here.current.clone().add(new Vector3(0, 0.7, 0));
+    if (first.current) {
+      // 켜는 순간: 개미 쪽으로 다가간다
+      const off = camera.position.clone().sub(controls.target).setLength(7);
+      camera.position.copy(want).add(off);
+      controls.target.copy(want);
+      first.current = false;
+    }
+    const delta = want.sub(controls.target).multiplyScalar(0.08);
+    controls.target.add(delta);
+    camera.position.add(delta);
+    controls.update();
+  });
+  return null;
 }
 
 /** 화면 비율에 맞춰 방 전체가 들어오게 카메라 거리 조절 */
@@ -1252,7 +1334,8 @@ function Rig({ L, explore }: { L: Layout; explore: boolean }) {
 }
 
 /** 누를 수 있는 가구(바깥에 둬야 다시 그릴 때 가구가 새로 만들어지지 않는다) */
-function Spot({ id, stand, onVisit, children }: { id: string; stand: [number, number]; onVisit: (id: string, stand: [number, number]) => (e: ThreeEvent<MouseEvent>) => void; children: ReactNode }) {
+export type Stand = [number, number] | [number, number, number]; // 세 번째 값 1 = 2층
+function Spot({ id, stand, onVisit, children }: { id: string; stand: Stand; onVisit: (id: string, stand: Stand) => (e: ThreeEvent<MouseEvent>) => void; children: ReactNode }) {
   return (
     <group onClick={onVisit(id, stand)} onPointerOver={() => (document.body.style.cursor = "pointer")} onPointerOut={() => (document.body.style.cursor = "")}>
       {children}
@@ -1289,9 +1372,17 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
   const tier: Tier = has("duplex") ? "loft" : has("penthouse") ? "pent" : has("wide") ? "wide" : "small";
   const L = layout(tier);
   const pent = L.pent;
-  const hq = keys && typeof window !== "undefined" && window.innerWidth >= 700; // 큰 '내 방' 화면에서만 후처리(휴대폰·작은 미리보기는 가볍게)
+  const hq = keys && typeof window !== "undefined" && window.innerWidth >= 700; // 큰 '내 방' 화면에서만 해상도·그림자를 조금 높게
   const start: [number, number] = [L.sofaX - 0.9, 0.2];
-  const target = useRef<[number, number]>(start);
+  const route = useRef<Way[]>([]);
+  const here = useRef(new Vector3(start[0], 0, start[1]));
+  const last = useRef<[number, number]>(start); // 방향키 기준점
+  const [follow, setFollow] = useState(false);
+  // 느린 기기: 프레임이 떨어지면 해상도·후처리를 낮춘다
+  const [low, setLow] = useState(false);
+  const extras = PLUS.filter((x) => has(x.id));
+  // 셰이더를 백그라운드에서 다 준비한 뒤 그리기 시작(가구 50개를 한 번에 그리면 화면이 1~4초 멈췄다)
+  const [ready, setReady] = useState(false);
   const [say, setSay] = useState<string | null>(null);
   const timer = useRef<number>();
   const speak = useCallback((line: string, delay = 0) => {
@@ -1303,19 +1394,47 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
   }, []);
   const clampX = (x: number) => Math.max(-L.hx + 0.45, Math.min(L.hx - 0.35, x));
   const clampZ = (z: number) => Math.max(-L.hz + 0.45, Math.min(L.hz - 0.35, z));
-  const walkTo = (x: number, z: number) => {
-    target.current = [clampX(x), clampZ(z)];
+  // 2층(다락) 안쪽으로만
+  const clampUX = (x: number) => Math.max(-L.hx + 0.4, Math.min(L.mx - 0.3, x));
+  const clampUZ = (z: number) => Math.max(-L.hz + 0.4, Math.min(-L.hz + L.mzD - 0.35, z));
+  const upNow = () => L.loft && here.current.y > L.MZ / 2;
+  /** 가고 싶은 곳까지 길 만들기: 층이 다르면 나선 계단을 거친다 */
+  const walkTo = (x: number, z: number, up = false) => {
+    up = up && L.loft;
+    const dst: Way = { p: up ? new Vector3(clampUX(x), L.MZ, clampUZ(z)) : new Vector3(clampX(x), 0, clampZ(z)) };
+    last.current = [dst.p.x, dst.p.z];
+    const was = upNow();
+    const st = stairPath(L).map((p) => ({ p, v: 1.6 }));
+    route.current = was === up ? [dst] : up ? [...st, dst] : [...st.reverse(), dst];
+  };
+  /** 미끄럼틀 타기: (1층이면 계단으로 올라가서) 꼭대기 → 슈웅 → 거실 */
+  const ride = () => {
+    const sl = slidePath(L);
+    const top = { p: sl[0] };
+    const up = upNow() ? [] : stairPath(L).map((p) => ({ p, v: 1.6 }));
+    route.current = [...up, top, ...sl.slice(1).map((p) => ({ p, v: 5 }))];
+    last.current = [sl[sl.length - 1].x, sl[sl.length - 1].z];
   };
   const onFloor = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return; // 끌어서 둘러보기는 걷기 아님
     e.stopPropagation();
     walkTo(e.point.x, e.point.z);
   };
-  /** 가구를 누르면 그 앞(stand)으로 걸어가 한마디 */
-  const visit = (id: string, stand: [number, number]) => (e: ThreeEvent<MouseEvent>) => {
+  const onUpper = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return;
     e.stopPropagation();
-    walkTo(stand[0], stand[1]);
+    walkTo(e.point.x, e.point.z, true);
+  };
+  /** 가구를 누르면 그 앞(stand)으로 걸어가 한마디 */
+  const visit = (id: string, stand: Stand) => (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6) return;
+    e.stopPropagation();
+    if (id === "slide") {
+      ride();
+      speak("2층에서 슈웅~ 🛝", 400);
+      return;
+    }
+    walkTo(stand[0], stand[1], stand[2] === 1);
     const ls = LINES[id] ?? LINES_PLUS[id] ?? ANT_LINES;
     speak(ls[Math.floor(Math.random() * ls.length)], 900);
   };
@@ -1327,8 +1446,8 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
       const d: Record<string, [number, number]> = { arrowup: [0, -0.6], w: [0, -0.6], arrowdown: [0, 0.6], s: [0, 0.6], arrowleft: [-0.6, 0], a: [-0.6, 0], arrowright: [0.6, 0], d: [0.6, 0] };
       if (!d[k]) return;
       e.preventDefault();
-      const [x, z] = target.current;
-      walkTo(x + d[k][0], z + d[k][1]);
+      const [x, z] = last.current;
+      walkTo(x + d[k][0], z + d[k][1], upNow());
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
@@ -1337,7 +1456,7 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // 방이 바뀌면(확장 공사) 개미를 가운데로
   useEffect(() => {
-    target.current = [clampX(target.current[0]), clampZ(target.current[1])];
+    route.current = [{ p: new Vector3(clampX(here.current.x), 0, clampZ(here.current.z)) }];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tier]);
 
@@ -1357,8 +1476,12 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
 
   return (
     <div ref={wrap} className={`stage3d room3d ${keys ? "explore" : ""}`} style={{ height }} role="img" aria-label={`내 방: 가구 ${items.length}개, ${m.name}. 바닥을 누르면 걸어가고, 가구를 누르면 말해요`}>
-      <Canvas shadows="soft" dpr={hq ? [1, 2] : [1, 1.6]} frameloop={vis ? "always" : "never"} flat={hq} camera={{ position: [6, 5, 7], fov: 35 }} gl={{ antialias: !hq, alpha: true, powerPreference: "high-performance" }}>
+      <Canvas shadows="percentage" dpr={low ? 1 : hq ? [1, 1.75] : [1, 1.5]} frameloop={vis && ready ? "always" : "never"} camera={{ position: [6, 5, 7], fov: 35 }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}>
+        <PerformanceMonitor onDecline={() => setLow(true)} flipflops={2} />
+        <ShadowThrottle />
+        <Warmup onReady={() => setReady(true)} />
         <Rig L={L} explore={keys} />
+        {keys && <Follow here={here} on={follow} />}
         {/* 빛: 하늘·바닥 반사 + 해(그림자) + 실내 반사용 환경광 */}
         <hemisphereLight args={[pent ? "#ffd9c2" : "#fff7ea", pent ? "#6d5a8a" : "#b8a08a", pent ? 0.45 : 0.6]} />
         <directionalLight
@@ -1366,7 +1489,7 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
           intensity={pent ? 1.4 : 2.2}
           color={pent ? "#ffc9a0" : "#fff1dc"}
           castShadow
-          shadow-mapSize={[hq ? 2048 : 1024, hq ? 2048 : 1024]}
+          shadow-mapSize={[hq ? 1536 : 1024, hq ? 1536 : 1024]}
           shadow-bias={-0.0004}
           shadow-normalBias={0.03}
           shadow-camera-left={-L.hx - 2}
@@ -1385,12 +1508,8 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
         {/* 바닥(누르면 걸어감) · 벽 · 걸레받이 */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onClick={onFloor}>
           <planeGeometry args={[L.hx * 2, L.hz * 2]} />
-          {hq ? (
-            // 큰 화면: 바닥에 가구·불빛이 은은하게 비친다(대리석은 더 또렷하게)
-            <MeshReflectorMaterial map={floorMap} blur={[400, 120]} resolution={1024} mixBlur={1} mixStrength={pent ? 1.4 : 0.7} mirror={0} roughness={pent ? 0.25 : 0.6} depthScale={1.1} minDepthThreshold={0.4} maxDepthThreshold={1.3} metalness={0} />
-          ) : (
-            <meshStandardMaterial map={floorMap} roughness={pent ? 0.18 : 0.5} metalness={pent ? 0.05 : 0} />
-          )}
+          {/* 반사 바닥(MeshReflector)은 장면을 한 번 더 그려서 가구가 많아지면 느려진다 → 환경광 반사만 */}
+          <meshStandardMaterial map={floorMap} roughness={pent ? 0.14 : 0.45} metalness={pent ? 0.08 : 0} envMapIntensity={pent ? 1.2 : 0.8} />
         </mesh>
         <mesh position={[0, -0.075, 0]} receiveShadow>
           <boxGeometry args={[L.hx * 2 + 0.3, 0.12, L.hz * 2 + 0.3]} />
@@ -1518,26 +1637,28 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
         )}
         {has("cat") && <Cat L={L} onTap={() => speak("냐옹~ 🐈 (고양이가 쳐다본다)")} />}
         {L.loft && (
-          <Spot onVisit={visit} id="duplex" stand={[L.mx + 0.4, -L.hz + L.mzD + 0.5]}>
-            <Mezzanine L={L} />
-          </Spot>
+          <Mezzanine L={L} onUpper={onUpper} onStairs={(e) => (e.delta > 6 ? undefined : (e.stopPropagation(), walkTo(L.mx - 0.6, -L.hz + 1.05, true), speak("계단 올라가자! 🏃", 300)))} />
         )}
-        {PLUS.filter((x) => has(x.id)).map((x) => (
+        {extras.map((x) => (
           <Spot key={x.id} onVisit={visit} id={x.id} stand={x.stand(L)}>
             <x.C L={L} />
           </Spot>
         ))}
         <Roamers L={L} has={has} speak={speak} />
 
-        <Walker color={m.body} accent={m.accent} mood={mood} outfit={outfit} target={target} say={say} start={start} onTapAnt={() => speak(ANT_LINES[Math.floor(Math.random() * ANT_LINES.length)])} />
-        {!hq && <ContactShadows position={[0, 0.005, 0]} scale={[L.hx * 2, L.hz * 2]} opacity={0.35} blur={2.2} far={1.2} resolution={512} />}
+        <Walker color={m.body} accent={m.accent} mood={mood} outfit={outfit} route={route} here={here} say={say} start={start} onTapAnt={() => speak(ANT_LINES[Math.floor(Math.random() * ANT_LINES.length)])} />
 
-        {hq && (
-          <Suspense fallback={null}>
-            <Post />
-          </Suspense>
-        )}
       </Canvas>
+      {!ready && (
+        <div className="room-loading" aria-live="polite">
+          <span aria-hidden>🏗️</span> 방을 꾸미는 중…
+        </div>
+      )}
+      {keys && (
+        <button className={`follow-btn ${follow ? "on" : ""}`} onClick={() => setFollow((f) => !f)} aria-pressed={follow}>
+          🎥 {follow ? "따라가는 중" : "개미 따라가기"}
+        </button>
+      )}
     </div>
   );
 }

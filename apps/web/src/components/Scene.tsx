@@ -1,13 +1,14 @@
 // 3D 를 쓸 수 있으면 3D, 아니면 2D 로(WebGL 미지원 · 움직임 줄이기 설정 · 사용자가 3D 끔).
 // three.js(약 200KB gzip)는 3D 를 실제로 그릴 때만 받는다(코드 분할).
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { lazyRetry } from "../lib/lazy";
 import { read, write } from "../lib/storage";
 import { FURNITURE } from "../lib/room";
 import { Ant, type CharId, type Mood } from "./Characters";
 import type { Stall } from "./three/Scenes";
 
-const Room3D = lazy(() => import("./three/Room3D").then((m) => ({ default: m.Room })));
-const Plaza3D = lazy(() => import("./three/Scenes").then((m) => ({ default: m.Plaza })));
+const Room3D = lazyRetry(() => import("./three/Room3D").then((m) => ({ default: m.Room })));
+const Plaza3D = lazyRetry(() => import("./three/Scenes").then((m) => ({ default: m.Plaza })));
 
 const KEY = "ant:3d:v1";
 let webgl: boolean | null = null;
@@ -75,7 +76,7 @@ export function RoomView({ char, items, mood = "happy", height = 300, outfit, ke
           </div>
         </div>
       )}
-      {on && <p className="room-hint">👆 바닥을 누르면 걸어가요 · 가구와 개미를 눌러 보세요{keys && window.matchMedia?.("(pointer: fine)").matches ? " · ⌨️ 방향키로도 움직여요 · 끌어서 둘러보기" : keys ? " · 끌어서 둘러보기" : ""}</p>}
+      {on && <p className="room-hint">👆 바닥을 누르면 걸어가요 · 가구와 개미를 눌러 보세요{keys && window.matchMedia?.("(pointer: fine)").matches ? " · ⌨️ 방향키로도 움직여요 · 끌어서 둘러보기" : keys ? " · 끌어서 둘러보기" : ""}{keys && items.includes("duplex") ? " · 🪜 2층 바닥·계단을 누르면 올라가요 · 🛝 미끄럼틀을 눌러 보세요" : ""}</p>}
       <Toggle on={on} set={set} />
     </div>
   );

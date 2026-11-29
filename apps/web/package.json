@@ -12,7 +12,6 @@
   "dependencies": {
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "8.17.10",
-    "@react-three/postprocessing": "2.16.3",
     "html-to-image": "1.11.11",
     "motion": "11.18.2",
     "qrcode": "1.5.4",

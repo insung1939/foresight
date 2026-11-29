@@ -1,5 +1,6 @@
 import { MotionConfig } from "motion/react";
-import { Suspense, lazy, useEffect } from "react";
+import { lazyRetry } from "./lib/lazy";
+import { Suspense, useEffect } from "react";
 import { ErrorBoundary, ErrorState, Loading, Toasts, TopBar, lensIsOn, setLens } from "./components/ui";
 import { useRoute } from "./lib/router";
 import { setScene } from "./lib/sfx";
@@ -7,12 +8,12 @@ import Home from "./screens/Home";
 import Play from "./screens/Play";
 
 // 첫 화면(홈·플레이)에 필요 없는 페이지는 열 때 따로 받는다(코드 분할)
-const Result = lazy(() => import("./screens/Result"));
-const Rank = lazy(() => import("./screens/Rank"));
-const Data = lazy(() => import("./screens/Data"));
-const Team = lazy(() => import("./screens/Team"));
-const Demo = lazy(() => import("./screens/Demo"));
-const RoomPage = lazy(() => import("./screens/RoomPage"));
+const Result = lazyRetry(() => import("./screens/Result"));
+const Rank = lazyRetry(() => import("./screens/Rank"));
+const Data = lazyRetry(() => import("./screens/Data"));
+const Team = lazyRetry(() => import("./screens/Team"));
+const Demo = lazyRetry(() => import("./screens/Demo"));
+const RoomPage = lazyRetry(() => import("./screens/RoomPage"));
 
 export default function App() {
   const route = useRoute();
