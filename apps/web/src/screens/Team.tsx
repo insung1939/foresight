@@ -493,6 +493,9 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json · rag_docs
               <li>
                 코드 <a href={TEAM.links.github}>{TEAM.links.github}</a>
               </li>
+              <li className="muted small">
+                출처 — 그림: ChatGPT 이미지 생성(codex exec) · 배경음악: Suno · 효과음: ElevenLabs · 데이터: hindsight(수업 DB)
+              </li>
             </ul>
             <div className="qr-card">
               <QR url={TEAM.links.service} size={160} />

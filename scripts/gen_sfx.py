@@ -25,11 +25,11 @@ API = "https://api.elevenlabs.io/v1/sound-generation"
 # (이름, 길이 초, 설명) — 모바일 게임 UI 답게 짧고 깨끗하게, 음악·목소리 없이
 SFX = [
     ("tick", 0.5, "very short soft UI tap click, clean, modern mobile game button, no reverb"),
-    ("flip", 0.6, "quick playing card flip whoosh with a light paper snap, mobile game"),
+    ("flip", 0.6, "loud crisp playing card flip, sharp paper snap and quick swish, close-up, mobile game card reveal"),
     ("confirm", 0.7, "short bright positive two-note UI confirm chime, friendly mobile game"),
     ("coin", 0.8, "single shiny gold coin clink, cash register sparkle, mobile game reward"),
     ("hit", 1.2, "cheerful short success jingle, rising arpeggio, stock price going up, casual game"),
-    ("miss", 1.0, "soft descending sad trombone-like synth blip, gentle loss sound, not harsh"),
+    ("miss", 0.8, "soft gentle two-note descending marimba blip, mild disappointment, quiet, cute mobile game, not harsh"),
     ("alarm", 1.5, "tense short warning alarm beeps, panic sell alert, stock market crash, game"),
     ("level", 1.8, "triumphant short fanfare with sparkles, level up, treasure box opened, mobile game"),
     ("badge", 1.0, "magical sparkle chime, achievement badge unlocked, light and airy"),
@@ -37,7 +37,24 @@ SFX = [
 ]
 
 
+def strip_tags(path: Path) -> int:
+    """mp3 앞뒤 태그(ID3v2·ID3v1)를 떼어 낸다 — Suno 파일엔 계정 이름·곡 링크·커버 그림이 들어 있어 공개 배포 전에 지운다."""
+    b = path.read_bytes()
+    n = len(b)
+    while b[:3] == b"ID3" and len(b) > 10:
+        size = (b[6] << 21) | (b[7] << 14) | (b[8] << 7) | b[9]
+        b = b[10 + size + (10 if b[5] & 0x10 else 0):]
+    if b[-128:-125] == b"TAG":
+        b = b[:-128]
+    if len(b) != n:
+        path.write_bytes(b)
+    return n - len(b)
+
+
 def write_manifest() -> dict:
+    for f in [*(AUDIO / "bgm").glob("*.mp3"), *(AUDIO / "sfx").glob("*.mp3")]:
+        if cut := strip_tags(f):
+            print(f"태그 지움: {f.name} (-{cut / 1024:.0f} KB)")
     m_path = AUDIO / "manifest.json"
     old = json.loads(m_path.read_text()) if m_path.exists() else {}
     m = {

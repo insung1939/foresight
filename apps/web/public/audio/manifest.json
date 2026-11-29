@@ -1,5 +1,23 @@
 {
-  "bgm": [],
-  "sfx": [],
-  "vol": { "bgm": 0.35, "sfx": 0.6 }
+  "bgm": [
+    "home",
+    "play",
+    "result"
+  ],
+  "sfx": [
+    "alarm",
+    "badge",
+    "coin",
+    "confirm",
+    "flip",
+    "hit",
+    "level",
+    "miss",
+    "tick",
+    "whoosh"
+  ],
+  "vol": {
+    "bgm": 0.3,
+    "sfx": 0.6
+  }
 }

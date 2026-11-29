@@ -17,6 +17,21 @@ type Manifest = { bgm: string[]; sfx: string[]; vol?: { bgm?: number; sfx?: numb
 let manifest: Manifest | null = null;
 let loading: Promise<void> | null = null;
 const buffers = new Map<string, AudioBuffer>();
+const norms = new Map<string, number>();
+/** 효과음마다 크기가 제각각이라(생성형) 소리 나는 구간의 평균 크기를 −18dB 쪽으로 맞춘다(0.3~3배) */
+function loudnessGain(b: AudioBuffer): number {
+  const x = b.getChannelData(0);
+  let sum = 0, n = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i];
+    if (Math.abs(v) > 0.01) {
+      sum += v * v;
+      n++;
+    }
+  }
+  if (!n) return 1;
+  return Math.min(3, Math.max(0.3, 0.126 / Math.sqrt(sum / n)));
+}
 function loadAudio(): Promise<void> {
   if (loading) return loading;
   loading = fetch("/audio/manifest.json", { cache: "no-cache" })
@@ -28,7 +43,9 @@ function loadAudio(): Promise<void> {
         manifest.sfx.map(async (n) => {
           try {
             const b = await fetch(`/audio/sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()));
-            buffers.set(n, await ctx!.decodeAudioData(b));
+            const buf = await ctx!.decodeAudioData(b);
+            buffers.set(n, buf);
+            norms.set(n, loudnessGain(buf));
           } catch {
             /* 이 소리는 합성음으로 */
           }
@@ -45,7 +62,7 @@ function playFile(name: string): boolean {
   if (!b || !ctx) return false;
   const src = ctx.createBufferSource();
   const g = ctx.createGain();
-  g.gain.value = manifest?.vol?.sfx ?? 0.6;
+  g.gain.value = (manifest?.vol?.sfx ?? 0.6) * (norms.get(name) ?? 1);
   src.buffer = b;
   src.connect(g).connect(ctx.destination);
   src.start();
@@ -240,10 +257,20 @@ function synth(v: boolean) {
 
 // ── 화면별 배경음악(파일이 있으면 파일, 없으면 합성) · 화면이 바뀌면 1.2초 크로스페이드 ──
 let scene: Scene = "home";
-let track: HTMLAudioElement | null = null;
+// 볼륨은 Web Audio 게인으로 — 아이폰 사파리는 audio.volume 을 무시해서(항상 1) 음악이 효과음을 덮는다
+type Track = { el: HTMLAudioElement; g: GainNode | null };
+let track: Track | null = null;
 let trackName = "";
-function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void) {
-  const from = el.volume, t0 = performance.now();
+function fade(t: Track, to: number, ms: number, done?: () => void) {
+  if (t.g && ctx) {
+    const now = ctx.currentTime;
+    t.g.gain.cancelScheduledValues(now);
+    t.g.gain.setValueAtTime(t.g.gain.value, now);
+    t.g.gain.linearRampToValueAtTime(to, now + ms / 1000);
+    if (done) setTimeout(done, ms + 50);
+    return;
+  }
+  const el = t.el, from = el.volume, t0 = performance.now();
   const step = () => {
     const k = Math.min(1, (performance.now() - t0) / ms);
     el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
@@ -256,7 +283,7 @@ function stopTrack() {
   const old = track;
   track = null;
   trackName = "";
-  if (old) fade(old, 0, 800, () => old.pause());
+  if (old) fade(old, 0, 800, () => old.el.pause());
 }
 /** 배경음악 켜고 끄기(소리 버튼과 함께) */
 export function music(v: boolean) {
@@ -276,14 +303,26 @@ export function music(v: boolean) {
   stopTrack();
   const el = new Audio(`/audio/bgm/${name}.mp3`);
   el.loop = true;
-  el.volume = 0;
-  track = el;
+  el.preload = "auto";
+  let g: GainNode | null = null;
+  try {
+    ctx ??= new AudioContext();
+    void ctx.resume();
+    g = ctx.createGain();
+    g.gain.value = 0;
+    ctx.createMediaElementSource(el).connect(g).connect(ctx.destination);
+  } catch {
+    g = null;
+    el.volume = 0;
+  }
+  const t: Track = { el, g };
+  track = t;
   trackName = name;
   el.play()
-    .then(() => fade(el, manifest?.vol?.bgm ?? 0.35, 1200))
+    .then(() => fade(t, manifest?.vol?.bgm ?? 0.35, 1200))
     .catch(() => {
       // 자동재생이 막혔거나 파일이 없으면 합성음으로
-      if (track === el) {
+      if (track === t) {
         track = null;
         trackName = "";
         synth(true);
