@@ -401,12 +401,31 @@ export function LensToggle() {
   );
 }
 
-export function SoundToggle() {
+/** 소리 켜기/끄기 — 기본은 켜짐. 꺼져 있으면 빨간 🔇 + '꺼짐' 글자로 확실히 보이게(후기: 끈 건지 모르겠다) */
+export function SoundToggle({ compact = false }: { compact?: boolean }) {
   const [on, setOn] = useState(soundOn());
   useEffect(() => onSound(setOn), []);
   return (
-    <button className="icon-btn" onClick={() => setSound(!on)} aria-pressed={on} aria-label={on ? "소리·음악·진동 끄기" : "소리·음악·진동 켜기"} title="소리·음악·진동">
-      {on ? "🔊" : "🔈"}
+    <button
+      className={`snd ${on ? "on" : "off"} ${compact ? "compact" : ""}`}
+      onClick={() => setSound(!on)}
+      aria-pressed={on}
+      aria-label={on ? "소리 켜짐 — 누르면 소리·음악·진동 끄기" : "소리 꺼짐 — 누르면 소리·음악·진동 켜기"}
+      title={on ? "소리 끄기" : "소리 켜기"}
+    >
+      <span className="snd-i" aria-hidden>
+        {on ? "🔊" : "🔇"}
+      </span>
+      {on ? (
+        <span className="snd-eq" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      ) : (
+        <b className="snd-t">꺼짐</b>
+      )}
+      {!compact && on && <span className="snd-t">켜짐</span>}
     </button>
   );
 }

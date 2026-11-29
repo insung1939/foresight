@@ -989,3 +989,18 @@ span.code-chip { display: inline-flex; align-items: center; }
 .block-link { display: block; margin: 8px auto 0; }
 .hud-note.todo { font-size: 13.5px; line-height: 1.45; padding: 7px 12px; }
 .qt-pro { margin-top: -2px; font-size: 12px; }
+
+/* 소리 버튼: 켜짐 = 움직이는 막대, 꺼짐 = 빨간 🔇 + '꺼짐' */
+.snd { min-height: 40px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; border: 1.5px solid var(--line); background: var(--surface); color: var(--text-2); flex: none; }
+.snd .snd-i { font-size: 17px; line-height: 1; }
+.snd.on { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); color: var(--brand); }
+.snd.off { border-color: #e03131; background: #fff0f0; color: #c92a2a; }
+.snd.compact { padding: 0 8px; gap: 4px; }
+.snd.compact .snd-t { font-size: 11px; }
+.snd-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.snd-eq i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform-origin: bottom; animation: snd-eq 0.9s ease-in-out infinite; }
+.snd-eq i:nth-child(2) { animation-delay: -0.3s; }
+.snd-eq i:nth-child(3) { animation-delay: -0.6s; }
+@keyframes snd-eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .snd-eq i { animation: none; transform: scaleY(0.7); } }
+@media (prefers-color-scheme: dark) { .snd.off { background: #3b1414; color: #ff8787; border-color: #ff6b6b; } }

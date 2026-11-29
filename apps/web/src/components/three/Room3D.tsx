@@ -1,5 +1,6 @@
 // 내 방(3D). 후기: '가구가 더 많고 방이 넓어서 채우는 재미' + '실제 같은 퀄리티'.
-//  - 방 크기 3단계: 원룸 → 확장 공사(★20) → 펜트하우스(★40, 대리석·통유리·노을 도시)
+//  - 방 크기 4단계: 원룸 → 확장 공사(★20) → 펜트하우스(★40, 대리석·통유리·노을 도시) → 복층(★80, 천장 6m·2층 다락·나선 계단)
+//  - 가구 50개: 1~20번은 이 파일, 21~50번은 RoomPlus.tsx
 //  - 재질: 캔버스로 그린 원목 마루·대리석·회벽·패브릭·러그 텍스처(외부 파일 없음)
 //  - 빛: 햇빛 그림자 + 조명 반사(Lightformer 환경광) + (큰 화면) 앰비언트 오클루전·블룸·ACES 톤매핑
 //  - 놀이: 바닥을 누르면 걸어가고, 가구를 누르면 다가가 한마디, 개미·고양이를 누르면 반응, 방향키 이동
@@ -26,11 +27,12 @@ import {
 import { CHAR_META, type CharId } from "../Characters";
 import { Ant3D } from "./Ant3D";
 import { BigAquarium, TANK } from "./Aquarium";
+import { LINES_PLUS, Mezzanine, PLUS, Roamers } from "./RoomPlus";
 
 const Post = lazy(() => import("./Post"));
 
 // ---------------------------------------------------------------- 결정적 난수(매번 같은 방 모양)
-function rnd(seed: number) {
+export function rnd(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -43,7 +45,7 @@ function rnd(seed: number) {
 
 // ---------------------------------------------------------------- 텍스처(캔버스로 그린다)
 const cache = new Map<string, CanvasTexture>();
-function tex(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
+export function tex(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -64,7 +66,7 @@ function noise(g: CanvasRenderingContext2D, w: number, h: number, n: number, alp
   }
 }
 /** 원목 마루: 판자마다 색·결이 다르고 이음매가 보인다 */
-const woodFloor = () =>
+export const woodFloor = () =>
   tex("wood", 1024, 1024, (g, w, h) => {
     const r = rnd(7);
     const rows = 8;
@@ -103,7 +105,7 @@ const woodFloor = () =>
     noise(g, w, h, 9000, 0.06, r);
   });
 /** 대리석: 흰 바탕에 회색 결, 큰 판 */
-const marble = () =>
+export const marble = () =>
   tex("marble", 1024, 1024, (g, w, h) => {
     const r = rnd(11);
     g.fillStyle = "#efece7";
@@ -135,7 +137,7 @@ const plaster = (key: string, base: string) =>
     noise(g, w, h, 14000, 0.035, r);
     noise(g, w, h, 6000, 0.05, r, false);
   });
-const fabric = (key: string, base: string) =>
+export const fabric = (key: string, base: string) =>
   tex(`fabric-${key}`, 256, 256, (g, w, h) => {
     const r = rnd(key.length * 17 + 3);
     g.fillStyle = base;
@@ -269,7 +271,7 @@ const tvTex = () =>
     g.fill();
   });
 
-function useTexRepeat(t: CanvasTexture, x: number, y: number) {
+export function useTexRepeat(t: CanvasTexture, x: number, y: number) {
   return useMemo(() => {
     const c = t.clone();
     c.repeat.set(x, y);
@@ -279,14 +281,15 @@ function useTexRepeat(t: CanvasTexture, x: number, y: number) {
 }
 
 // ---------------------------------------------------------------- 방 크기
-type Tier = "small" | "wide" | "pent";
+export type Tier = "small" | "wide" | "pent" | "loft";
 const SIZE: Record<Tier, { hx: number; hz: number; H: number }> = {
   small: { hx: 3.8, hz: 3.3, H: 3.0 },
   wide: { hx: 4.8, hz: 3.9, H: 3.1 },
   pent: { hx: 5.6, hz: 4.4, H: 3.4 },
+  loft: { hx: 7.2, hz: 5.4, H: 6.0 }, // 복층: 천장 6m, 2층 다락
 };
 
-interface Layout {
+export interface Layout {
   hx: number;
   hz: number;
   H: number;
@@ -294,10 +297,16 @@ interface Layout {
   tvX: number;
   sofaX: number;
   bedZ: number;
+  pent: boolean; // 펜트하우스 이상(대리석 · 통유리)
+  loft: boolean; // 복층
+  MZ: number; // 2층 바닥 높이
+  mx: number; // 2층 오른쪽 끝 x
+  mzD: number; // 2층 깊이(뒷벽에서)
+  slideX: number; // 미끄럼틀 자리
 }
 function layout(t: Tier): Layout {
   const { hx, hz, H } = SIZE[t];
-  return { hx, hz, H, deskX: -hx + 2.45, tvX: hx - 1.9, sofaX: hx - 2.4, bedZ: -hz + 2.35 };
+  return { hx, hz, H, deskX: -hx + 2.45, tvX: hx - 1.9, sofaX: hx - 2.4, bedZ: -hz + 2.35, pent: t === "pent" || t === "loft", loft: t === "loft", MZ: 3.0, mx: -hx + 5.6, mzD: 2.8, slideX: -2.6 };
 }
 
 // ---------------------------------------------------------------- 재질 도우미
@@ -1230,16 +1239,16 @@ function Rig({ L, explore }: { L: Layout; explore: boolean }) {
     const aspect = size.width / Math.max(1, size.height);
     const vHalf = (cam.fov * Math.PI) / 360;
     const hHalf = Math.atan(Math.tan(vHalf) * aspect);
-    const radius = Math.hypot(L.hx, L.hz) * (aspect < 1 ? 1.05 : 0.8); // 세로 화면(휴대폰)은 양옆이 잘리지 않게 조금 더 멀리
+    const radius = Math.hypot(L.hx, L.hz, L.H > 4 ? 2.2 : 0) * (aspect < 1 ? 1.05 : 0.8); // 세로 화면(휴대폰)은 양옆이 잘리지 않게 조금 더 멀리
     const dist = radius / Math.sin(Math.min(vHalf * 1.25, hHalf));
     const dir = new Vector3(0.95, 0.85, 1.15).normalize();
     cam.position.copy(dir.multiplyScalar(dist)).add(new Vector3(0, 0.4, 0));
-    cam.lookAt(0.2, 0.9, 0);
+    cam.lookAt(0.2, L.H > 4 ? 1.7 : 0.9, 0);
     cam.near = 0.1;
     cam.far = 80;
     cam.updateProjectionMatrix();
-  }, [camera, size.width, size.height, L.hx, L.hz]);
-  return explore ? <OrbitControls makeDefault target={[0.2, 0.9, 0]} enablePan={false} enableDamping minPolarAngle={0.55} maxPolarAngle={1.3} minAzimuthAngle={-0.25} maxAzimuthAngle={1.55} minDistance={4} maxDistance={Math.hypot(L.hx, L.hz) * 4} /> : null;
+  }, [camera, size.width, size.height, L.hx, L.hz, L.H]);
+  return explore ? <OrbitControls makeDefault target={[0.2, L.H > 4 ? 1.7 : 0.9, 0]} enablePan={false} enableDamping minPolarAngle={0.55} maxPolarAngle={1.3} minAzimuthAngle={-0.25} maxAzimuthAngle={1.55} minDistance={4} maxDistance={Math.hypot(L.hx, L.hz) * 4} /> : null;
 }
 
 /** 누를 수 있는 가구(바깥에 둬야 다시 그릴 때 가구가 새로 만들어지지 않는다) */
@@ -1277,9 +1286,9 @@ const ANT_LINES = ["안녕! 🐜", "오늘의 시드 해 볼래?", "미션 깨�
 export function Room({ char = "office", items, mood = "happy", height = 300, outfit, keys = false }: { char?: CharId; items: string[]; mood?: string; height?: number; outfit?: string | null; keys?: boolean }) {
   const m = CHAR_META[char] ?? CHAR_META.office;
   const has = (id: string) => items.includes(id);
-  const tier: Tier = has("penthouse") ? "pent" : has("wide") ? "wide" : "small";
+  const tier: Tier = has("duplex") ? "loft" : has("penthouse") ? "pent" : has("wide") ? "wide" : "small";
   const L = layout(tier);
-  const pent = tier === "pent";
+  const pent = L.pent;
   const hq = keys && typeof window !== "undefined" && window.innerWidth >= 700; // 큰 '내 방' 화면에서만 후처리(휴대폰·작은 미리보기는 가볍게)
   const start: [number, number] = [L.sofaX - 0.9, 0.2];
   const target = useRef<[number, number]>(start);
@@ -1307,7 +1316,7 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
     if (e.delta > 6) return;
     e.stopPropagation();
     walkTo(stand[0], stand[1]);
-    const ls = LINES[id] ?? ANT_LINES;
+    const ls = LINES[id] ?? LINES_PLUS[id] ?? ANT_LINES;
     speak(ls[Math.floor(Math.random() * ls.length)], 900);
   };
   useEffect(() => {
@@ -1508,6 +1517,17 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
           </>
         )}
         {has("cat") && <Cat L={L} onTap={() => speak("냐옹~ 🐈 (고양이가 쳐다본다)")} />}
+        {L.loft && (
+          <Spot onVisit={visit} id="duplex" stand={[L.mx + 0.4, -L.hz + L.mzD + 0.5]}>
+            <Mezzanine L={L} />
+          </Spot>
+        )}
+        {PLUS.filter((x) => has(x.id)).map((x) => (
+          <Spot key={x.id} onVisit={visit} id={x.id} stand={x.stand(L)}>
+            <x.C L={L} />
+          </Spot>
+        ))}
+        <Roamers L={L} has={has} speak={speak} />
 
         <Walker color={m.body} accent={m.accent} mood={mood} outfit={outfit} target={target} say={say} start={start} onTapAnt={() => speak(ANT_LINES[Math.floor(Math.random() * ANT_LINES.length)])} />
         {!hq && <ContactShadows position={[0, 0.005, 0]} scale={[L.hx * 2, L.hz * 2]} opacity={0.35} blur={2.2} far={1.2} resolution={512} />}

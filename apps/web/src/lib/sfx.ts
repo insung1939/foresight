@@ -1,14 +1,15 @@
-// 효과음 + 배경음악. 기본은 꺼짐(강의실), 상단 🔈 버튼으로 켠다.
+// 효과음 + 배경음악. 기본은 켜짐(후기: 소리가 있어야 게임 같다) — 브라우저 정책상 첫 터치 때 음악이 시작된다. 상단 🔊 버튼으로 끈다.
 // 교수님 피드백 '게임은 사운드가 중요하다' → 소리를 켜면 배경음악도 같이 흐른다.
 // 파일이 있으면 파일을 쓴다(public/audio/manifest.json 목록): 배경음악은 Suno(화면별 home·play·result),
 // 효과음은 ElevenLabs(scripts/gen_sfx.py). 파일이 없거나 못 받으면 Web Audio 합성음으로 돌아간다.
 import { read, write } from "./storage";
 
-const KEY = "fs:sound:v1";
+// v2: 기본값을 켜짐으로 바꾸면서 예전(기본 꺼짐) 저장값은 버린다
+const KEY = "fs:sound:v2";
 type Name = "flip" | "tick" | "confirm" | "hit" | "miss" | "alarm" | "coin" | "level" | "badge" | "whoosh";
 
 let ctx: AudioContext | null = null;
-let on = read<boolean>(KEY) ?? false;
+let on = read<boolean>(KEY) ?? true;
 const subs = new Set<(v: boolean) => void>();
 
 // ── 파일 소리 ──

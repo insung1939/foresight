@@ -303,7 +303,7 @@ export default function Play() {
               {mDone}/{v.missions.length}
             </small>
           </button>
-          <SoundToggle />
+          <SoundToggle compact />
         </div>
         <div className="hud-strip" data-ux="Status Bar · Glanceable">
           <button className="hs-item" onClick={() => (setTab("account"), window.scrollTo({ top: 0 }))} aria-label={`현금 ${won(p.cash)}${nOrders ? "(주문 체결 뒤)" : ""}. 내 계좌 보기`}>
