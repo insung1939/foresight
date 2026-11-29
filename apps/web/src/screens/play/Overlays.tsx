@@ -80,15 +80,15 @@ export function AssetSheet({ v, a, orders, runId, onClose, onOrder, onAsked }: {
       </div>
       {pos && (
         <p className={`as-held top ${pos.short ? "short" : ""}`}>
-          {pos.short ? `🐻 공매도 ${(-pos.qty).toLocaleString()}주 · 판 값` : `💼 보유 ${pos.qty.toLocaleString()}주 · 평단`} {Math.round(pos.cost).toLocaleString()} · 내 수익 <Delta x={pos.gain} />
+          {pos.short ? `🐻 공매도 ${(-pos.qty).toLocaleString()}주 · 판 값` : `💼 보유 ${pos.qty.toLocaleString()}주 · 산 값(평균)`} {Math.round(pos.cost).toLocaleString()} · 내 수익 <Delta x={pos.gain} />
         </p>
       )}
       {!pro && <QuickTrade v={v} a={a} orders={orders} onOrder={(o) => (onOrder(o), onClose())} />}
-      <LineChart series={[{ data: a.hist.map((x) => x / a.hist[0]), label: "12주 전 대비", cls: "line-me", bold: true }]} h={260} xLabel={(i) => (i === 0 ? "12주 전" : "지난주")} />
+      <LineChart series={[{ data: a.hist.map((x) => x / a.hist[0]), label: "12주 전 대비", cls: "line-me", bold: true }]} h={pro ? 260 : 170} xLabel={(i) => (i === 0 ? "12주 전" : "지난주")} />
 
-      <Glance a={a} />
+      {pro ? <Glance a={a} /> : <p className="as-oneline">📺 지난주 유튜브 언급 <b>{a.hype}건</b>{a.hype > 0 && <> · 오른다 {a.bull} : 내린다 {a.bear}</>}</p>}
 
-      <div className="as-facts">
+      {pro && <div className="as-facts">
         <div>
           <span className="muted small">지난주 유튜브 언급</span>
           <b>
@@ -106,11 +106,11 @@ export function AssetSheet({ v, a, orders, runId, onClose, onOrder, onAsked }: {
             <i style={{ flex: a.bear || 0.001 }} className="down" />
           </span>
         </div>
-      </div>
+      </div>}
 
       {a.titles.length > 0 && (
         <ul className="yt-list compact">
-          {a.titles.map((t, i) => (
+          {a.titles.slice(0, pro ? 9 : 2).map((t, i) => (
             <li key={i} className="yt static">
               <Tuber name={t.ch} size={36} />
               <div className="yt-body">
@@ -200,6 +200,9 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
   const why = held < 0 ? null : canBuy(v, p, a);
   const unit = v.value >= 20_000_000 ? 1_000_000 : 500_000;
   const amounts = [unit, unit * 2, unit * 6].filter((x) => x < p.cash * 0.95);
+  // 서버와 같은 기준: 지난주 언급 상위 2개(3건 이상) 또는 한 주에 15% 넘게 오른 종목 = 따라 사면 '추격 매수'
+  const top2 = [...v.assets].filter((x) => x.k !== v.etf).sort((x, y) => y.hype - x.hype).slice(0, 2);
+  const chase = a.sector !== "지수" && held >= 0 && ((top2.some((x) => x.k === a.k) && a.hype >= 3) || a.chg >= 0.15);
   return (
     <div className="qt" data-ux="One-tap Action · Simple Mode">
       {held < 0 ? (
@@ -211,6 +214,11 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
           <p className="qt-h">
             <b>사기</b> <span className="muted small">현금 {won(p.cash)}</span>
           </p>
+          {chase && !why && (
+            <p className="qt-warn">
+              🔥 지난주 화제·급등 종목이에요. 따라 사는 걸 <b>추격 매수</b>라고 해요{v.mode === "practice" ? " — 연습 판에선 괜찮아요" : " — 다음 주에 떨어지면 멘탈이 깎여요"}
+            </p>
+          )}
           {why ? (
             <p className="inline-alert">{why}</p>
           ) : (
@@ -243,7 +251,7 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
         </>
       )}
       <p className="muted small center">누르면 주문이 담겨요 · <b>▶ 다음 주</b>를 누르면 그 주 가격으로 사고팔아요</p>
-      <p className="muted small center qt-pro">🐻 떨어질 때 버는 공매도·수량 직접 입력은 홈의 <b>🎓 고수 모드</b>에서</p>
+      <p className="muted small center qt-pro">공매도·수량 직접 입력은 홈의 🎓 고수 모드에서</p>
     </div>
   );
 }
@@ -252,7 +260,7 @@ const RULE_KO: Record<string, string> = { stop: "자동 손절", take: "자동 �
 
 // ---------------------------------------------------------------- 인생 사건
 // 시나리오의 전문성: 사건마다 '실제로는 어떤가'를 한 줄로(교수님 '전문성·니즈를 정확하게'). 수치·종목 추천 없이 원리만
-const EV_LESSON: Record<string, string> = {
+export const EV_LESSON: Record<string, string> = {
   payday: "매달 같은 돈을 나눠 넣는 적립식은 '언제 살까' 고민과 타이밍 실수를 줄여 줘요.",
   leading: "'수익 인증' 리딩방은 불법 투자자문·사기가 많아요. 금융감독원도 여러 번 소비자 경보를 냈어요.",
   parents: "투자금은 곧 써야 할 돈과 나눠 두는 게 기본이에요. 생활비까지 넣으면 급할 때 손해 보고 팔게 돼요.",
@@ -280,7 +288,7 @@ export function EventModal({ ev, busy, onChoose }: { ev: EventCard | null; busy:
           </motion.div>
           <h2>{ev.title}</h2>
           <p className="ev-body">{ev.body}</p>
-          {EV_LESSON[ev.id] && <p className="ev-lesson">💡 실제로는: {EV_LESSON[ev.id]}</p>}
+          <p className="muted small ev-hint">고르면 💡 실제로는 어떤지 알려 드려요</p>
           <div className="ev-choices">
             {ev.choices.map((c, i) => (
               <button key={i} className="choice" onClick={() => onChoose(i)} disabled={busy} data-autofocus={i === 0 ? "" : undefined}>
@@ -297,6 +305,7 @@ export function EventModal({ ev, busy, onChoose }: { ev: EventCard | null; busy:
 
 // ---------------------------------------------------------------- 주간 결과
 export function WeekModal({ week, before, after, onNext }: { week: Week | null; before: View | null; after: View | null; onNext: () => void }) {
+  const [pro] = usePro(); // 쉬운 모드는 수익 · 멘탈 이유 · 내 종목 · 순위만(산만하지 않게)
   if (!week || !before || !after) return <Modal open={false} label="">{null}</Modal>;
   const byK = Object.fromEntries(before.assets.map((a) => [a.k, a]));
   const prevValue = before.value + (after.deposits - before.deposits);
@@ -385,7 +394,7 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
           </ol>
         </div>
 
-        {(() => {
+        {pro && (() => {
           const top = rows.filter((x) => x.yt).sort((a, b) => Math.abs(b.twr / b.prev - 1) - Math.abs(a.twr / a.prev - 1))[0];
           return top ? (
             <p className="rc-line">
@@ -393,9 +402,9 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
             </p>
           ) : null;
         })()}
-        <p className="muted small wk-top">
+        {pro && <p className="muted small wk-top">
           이번 주 1등 종목: <b>{byK[week.top[0][0]]?.code}</b> <Delta x={week.top[0][1]} /> · 꼴찌: <b>{byK[week.bottom[1][0]]?.code}</b> <Delta x={week.bottom[1][1]} />
-        </p>
+        </p>}
 
         <button className="btn primary block" onClick={onNext} data-autofocus>
           {last ? "결산 보기 🏁" : `${week.t + 2}주차로 ▶`}
@@ -407,9 +416,9 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
 
 // ---------------------------------------------------------------- 첫 판 안내(코치마크 3개)
 const STEPS = [
-  { sel: "[data-tour=hud]", title: "진짜 있었던 시장을 버티는 게임이에요", body: "한 턴 = 실제 1주. 총자산과 😎 멘탈을 지키세요. 멘탈이 0이 되면 다 팔아 버려요. 🎯 미션을 깨면 별을 받아요." },
-  { sel: "[data-tour=market]", title: "종목 이름은 코드네임이에요", body: "기억으로 맞히지 못하게 이름을 가렸어요. 하나를 눌러 차트와 유튜브 영상을 보고, 마음에 들면 사 보세요. 고민되면 맨 위 📊 코스피 ETF!" },
-  { sel: "[data-tour=next]", title: "준비되면 다음 주로", body: "주문은 모아 뒀다가 한 번에 체결돼요. 그 주의 실제 가격으로 결과가 나와요. ▶▶는 4주를 그대로 빨리 감아요. 유튜버 라이벌을 이겨 보세요!" },
+  { sel: "[data-tour=hud]", title: "실제 과거 주가로 하는 투자 게임이에요", body: "버튼 한 번 = 진짜 1주가 지나가요. 맨 위에 내 돈과 순위가 보여요." },
+  { sel: "[data-tour=market]", title: "회사 이름은 가려 뒀어요", body: "정답을 기억으로 맞히지 못하게요(끝나면 공개). 하나를 눌러 차트와 유튜브 영상을 보고 사 보세요. 고르기 어려우면 맨 위 📊 시장 전체(코스피)!" },
+  { sel: "[data-tour=next]", title: "다 골랐으면 다음 주 ▶", body: "담아 둔 주문은 그 주의 실제 가격으로 한 번에 사고팔아요. 목표는 유튜버 3명과 코스피보다 많이 버는 것!" },
 ];
 
 /** 첫 판 안내(제어형). 2단계는 '직접 해 보기': 종목을 눌러야 넘어간다(Learning by doing) */
@@ -531,7 +540,7 @@ function Assistant({ v, a, runId, onAsked }: { v: View; a: Asset; runId: string;
             <i />
             <i />
           </span>
-          {busy === 1 ? "지난 자료를 찾는 중…(pgvector)" : "찾은 자료로 답을 쓰는 중…(Gemini)"}
+          {busy === 1 ? "🐳 박사가 지난 영상을 뒤지는 중…" : "🐳 박사가 답을 정리하는 중…"}
         </p>
       )}
       {err && <p className="inline-alert">{err}</p>}
@@ -555,7 +564,7 @@ function Assistant({ v, a, runId, onAsked }: { v: View; a: Asset; runId: string;
             </ol>
           )}
           <div className="ast-foot">
-            <span className="muted small">{res.source === "ai" ? `AI(${res.model}) · 검증 통과 · 자료 ${res.searched}건 중 인용` : "질문 횟수는 줄지 않았어요"}</span>
+            <span className="muted small">{res.source === "ai" ? `영상 ${res.searched}개를 찾아보고 답했어요` : "질문 횟수는 줄지 않았어요"}</span>
             {res.logId && (
               <span className="vote">
                 <button className={voted === 1 ? "on" : ""} aria-label="도움 됐어요" onClick={() => (setVoted(1), api.vote(res.logId!, 1).catch(() => {}), toast("고마워요! 🐳"))}>

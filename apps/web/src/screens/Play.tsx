@@ -14,7 +14,7 @@ import { KEYS, read, write } from "../lib/storage";
 import type { RunOut, View, Week } from "../lib/types";
 import { canBuy, merge, orderVerb, preview, tradeVerb, type Order } from "./play/logic";
 import { RunContext } from "./play/ctx";
-import { AssetSheet, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekModal } from "./play/Overlays";
+import { AssetSheet, EV_LESSON, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekModal } from "./play/Overlays";
 import { Account, Feed, MarketList, Rivals } from "./play/Panels";
 
 type Tab = "feed" | "market" | "account" | "rivals";
@@ -143,11 +143,14 @@ export default function Play() {
 
   const choose = async (i: number) => {
     if (!run) return;
+    const evId = v?.pending?.id;
     setBusy("event");
     try {
       const r = await api.event(run.id, i);
       setRun(r);
       sfx("confirm");
+      // 고른 뒤에 '실제로는' — 먼저 보여 주면 정답을 알려 주는 셈이라 고민이 사라졌다
+      if (evId && EV_LESSON[evId]) toast(`💡 실제로는: ${EV_LESSON[evId]}`, { ms: 7000 });
       const auto = r.event.trades;
       if (auto.length) {
         const byK = Object.fromEntries(r.view.assets.map((a) => [a.k, a]));
@@ -196,7 +199,7 @@ export default function Play() {
 
   const skip = async () => {
     if (!run || !v || busy) return;
-    if (orders.length) return toast("담아 둔 주문이 있으면 빨리 감을 수 없어요. 먼저 [다음 주 ▶]로 체결하세요");
+    if (orders.length) return toast("담아 둔 주문이 있으면 빨리 감을 수 없어요. 먼저 [다음 주 ▶]를 눌러 사고팔아 주세요");
     if (v.pending) return toast("이번 주 사건에 먼저 답해 주세요");
     if (v.season - v.t <= 1) return toast("마지막 주예요. [다음 주 ▶]로 마감하세요");
     setBusy("skip");
@@ -227,16 +230,6 @@ export default function Play() {
     window.scrollTo({ top: 0 });
   };
 
-  if (err)
-    return (
-      <main className="page">
-        <ErrorState
-          title={err.kind === "notfound" ? "진행 중인 판을 찾지 못했어요" : "불러오지 못했어요"}
-          detail={err.message}
-          onRetry={err.kind === "notfound" ? undefined : () => (setErr(null), setNonce((n) => n + 1))}
-        />
-      </main>
-    );
   // 사용성: 키보드 N = 다음 주(창·시트가 열려 있거나 글을 쓰는 중이면 무시)
   const nextRef = useRef(next);
   nextRef.current = next;
@@ -254,6 +247,16 @@ export default function Play() {
     return () => window.removeEventListener("keydown", onKey);
   }, [sheet, recap, big, tour, manual, v?.pending, v?.luckPick]);
 
+  if (err)
+    return (
+      <main className="page">
+        <ErrorState
+          title={err.kind === "notfound" ? "진행 중인 판을 찾지 못했어요" : "불러오지 못했어요"}
+          detail={err.message}
+          onRetry={err.kind === "notfound" ? undefined : () => (setErr(null), setNonce((n) => n + 1))}
+        />
+      </main>
+    );
   if (!run || !v || !p) return <Loading slow={slow} label="시장을 여는 중…" />;
 
   const left = v.season - v.t;
@@ -306,7 +309,7 @@ export default function Play() {
           <SoundToggle compact />
         </div>
         <div className="hud-strip" data-ux="Status Bar · Glanceable">
-          <button className="hs-item" onClick={() => (setTab("account"), window.scrollTo({ top: 0 }))} aria-label={`현금 ${won(p.cash)}${nOrders ? "(주문 체결 뒤)" : ""}. 내 계좌 보기`}>
+          <button className="hs-item" onClick={() => (setTab("account"), window.scrollTo({ top: 0 }))} aria-label={`현금 ${won(p.cash)}${nOrders ? "(주문 뒤)" : ""}. 내 계좌 보기`}>
             <small>{nOrders ? "주문 뒤 현금" : "현금"}</small>
             <b>{won(p.cash)}</b>
           </button>
@@ -369,12 +372,14 @@ export default function Play() {
         <div className="dock-row">
           <button className="next-btn" onClick={next} disabled={!!busy || !!v.pending} title="다음 주 (키보드 N)" data-tour="next" data-ux="Primary Action · Thumb Zone">
             <span className="nb-main">{busy === "next" ? "시장이 움직이는 중…" : left === 1 ? "마지막 주 마감 🏁" : "다음 주 ▶"}</span>
-            <span className="nb-sub">{nOrders ? `주문 ${nOrders}건 체결` : v.pos.length ? "그대로 들고 가기" : noCash ? "현금으로 버티기" : "아무것도 안 사고 넘기기"}</span>
+            <span className="nb-sub">{nOrders ? `담은 주문 ${nOrders}건 사고팔기` : v.pos.length ? "그대로 들고 가기" : noCash ? "현금으로 버티기" : "아무것도 안 사고 넘기기"}</span>
           </button>
+          {v.mode !== "practice" && (
           <button className={`ff-btn ${canSkip ? "" : "soft"}`} onClick={skip} disabled={!!busy} aria-label="주문 없이 4주 빨리 감기" title={nOrders ? "담아 둔 주문이 있으면 빨리 감을 수 없어요" : "4주 그대로 들고 가기"} data-ux="Shortcut · Fast-forward">
             {busy === "skip" ? "⏩…" : "▶▶"}
             <small>4주</small>
           </button>
+          )}
         </div>
         <nav className="tabbar" aria-label="플레이 화면" data-ux="Tab Bar">
           {TABS.map((t) => (
@@ -428,7 +433,7 @@ export default function Play() {
           setGoalSeen(true);
         }}
       />
-      <MileBox got={!big && !recap?.after.done ? mile : null} onClose={() => setMile(null)} />
+      <MileBox got={!big && !recap ? mile : null} onClose={() => setMile(null)} />
       <MissionsSheet open={missions} onClose={() => setMissions(false)} v={v} />
       {tour && (
         <Tour
@@ -460,11 +465,11 @@ function GoalBar({ v }: { v: View }) {
       onClick={() =>
         toast(`🎯 목표: 시즌이 끝날 때 ${rival.name}보다 많이 벌면 ⭐+${v.goal!.stars}. ${next ? `수익률 +${Math.round(next.at * 100)}%를 넘으면 🎁 상자(⭐+${next.stars})` : "상자는 다 받았어요!"}`, { ms: 5000 })
       }
-      aria-label={`목표 ${rival.name} 이기기. 지금 ${(Math.abs(gap) * 100).toFixed(1)}%p ${gap >= 0 ? "앞서는" : "뒤지는"} 중`}
+      aria-label={`목표 ${rival.name} 이기기. 지금 ${(Math.abs(gap) * 100).toFixed(1)}% ${gap >= 0 ? "앞서는" : "뒤지는"} 중`}
       data-ux="Goal Gradient"
     >
-      <small>🎯 vs {rival.name}</small>
-      <b>{gap >= 0 ? `▲ ${(gap * 100).toFixed(1)}%p 앞섬` : `▼ ${(-gap * 100).toFixed(1)}%p 뒤짐`}</b>
+      <small>🎯 이길 상대: {rival.name}</small>
+      <b>{Math.abs(gap) < 0.0005 ? "아직 동점" : gap > 0 ? `▲ ${(gap * 100).toFixed(1)}% 앞서요` : `▼ ${(-gap * 100).toFixed(1)}% 뒤져요`}</b>
     </button>
   );
 }

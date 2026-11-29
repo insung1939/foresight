@@ -535,3 +535,24 @@ def test_us_index_etfs():
     # 실제로 사고 다음 주로 넘어가도 문제없다
     season.play_turn(st, [{"k": spx["k"], "q": 10}], 0 if st.get("pending") is not None else None)
     assert st["pos"][spx["k"]]["qty"] == 10
+
+
+def test_grade_rewards_rank_in_falling_market():
+    """시장이 크게 빠진 시즌에 −3% 로 1등이면 A(예전엔 D), 2등은 B, 꼴찌는 수익률로"""
+    assert season.grade_of(-0.033, 1) == "A"
+    assert season.grade_of(0.12, 1) == "S"
+    assert season.grade_of(-0.05, 2) == "B"
+    assert season.grade_of(-0.05, 3) == "C"
+    assert season.grade_of(0.02, 4) == "C"
+    assert season.grade_of(-0.05, 5) == "D"
+    assert season.grade_of(-0.30, 5) == "F"
+
+
+def test_practice_is_simple():
+    """첫 판(연습): 행운 카드 없음 · 가르칠 미션 3개 고정 · 첫 주엔 여러 번 사도 '잦은 매매' 벌점 없음"""
+    st = season.new_run("easy:a", mode="practice")
+    assert st["luckCards"] == [] and season.view(st)["luckPick"] is False
+    assert st["missions"] == ["spread", "calm", "beat_ix"]
+    ks = [str(k) for k in range(1, 6)]
+    week = season.play_turn(st, [{"k": k, "q": 1} for k in ks], None)
+    assert not any("잦은 매매" in w[0] for w in week["why"])

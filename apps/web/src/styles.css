@@ -1010,3 +1010,14 @@ span.code-chip { display: inline-flex; align-items: center; }
 @keyframes room-pulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .room-loading { animation: none; } }
 .room3d { position: relative; }
+.as-oneline { font-size: 14px; color: var(--text-2); background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 10px; margin: 8px 0; }
+.qt-warn { font-size: 12.5px; line-height: 1.5; color: #9a3412; background: #fff4e6; border-radius: var(--radius-sm); padding: 7px 10px; margin: 0 0 8px; }
+@media (prefers-color-scheme: dark) { .qt-warn { color: #ffc078; background: #3a2410; } }
+.lesson-rows { display: grid; gap: 6px; margin: 6px 0 10px; }
+.lesson-rows li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 14px; }
+.lesson-rows li.me { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); font-weight: 800; }
+.lesson-line { font-size: 14.5px; line-height: 1.55; font-weight: 600; }
+.reveal-hook { font-size: 15px; line-height: 1.5; background: #fff8e1; border-radius: var(--radius-sm); padding: 10px 12px; margin: 6px 0 10px; }
+@media (prefers-color-scheme: dark) { .reveal-hook { background: #3a3010; } }
+.ev-hint { text-align: center; margin: 2px 0 8px; }
+.res-rule { margin-top: -4px; }

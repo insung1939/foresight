@@ -24,6 +24,52 @@ const GRADE_LINE: Record<Final["grade"], string> = {
   F: "크게 잃었어요. 다음 판엔 다르게!",
 };
 
+/** 이 게임이 보여 주려는 것(시나리오의 결론): 유튜버 '오른다' 따라 사기 vs 시장 그냥 들고 있기 vs 나 */
+function Lesson({ f }: { f: Final }) {
+  const yt = f.board.filter((b) => b.who === "yt");
+  const ix = f.board.find((b) => b.who === "index");
+  if (!yt.length || !ix) return null;
+  const ytAvg = yt.reduce((a, b) => a + b.ret, 0) / yt.length;
+  const rows = [
+    { icon: "📺", name: `유튜버 ${yt.length}명 '오른다' 따라 사기(평균)`, ret: ytAvg },
+    { icon: "📊", name: "코스피 그냥 들고 있기", ret: ix.ret },
+    { icon: "🐜", name: "나", ret: f.ret, me: true },
+  ];
+  return (
+    <section className="card lesson" aria-labelledby="lesson">
+      <h2 id="lesson" className="sec-title">
+        💡 이번 {f.len}주가 알려 준 것
+      </h2>
+      <ul className="lesson-rows">
+        {rows.map((r) => (
+          <li key={r.name} className={r.me ? "me" : ""}>
+            <span>
+              {r.icon} {r.name}
+            </span>
+            <Delta x={r.ret} />
+          </li>
+        ))}
+      </ul>
+      <p className="lesson-line">
+        {ix.ret >= ytAvg
+          ? "이번엔 유튜버 말을 따라 사는 것보다 시장 전체를 그냥 들고 있는 게 나았어요."
+          : "이번엔 유튜버들이 시장보다 잘했어요. 하지만 매번 그렇진 않아요 — 다른 시즌에서 확인해 보세요."}
+        {f.ret >= Math.max(ix.ret, ytAvg) ? " 그리고 당신은 둘 다 이겼어요! 🎉" : ""}
+      </p>
+    </section>
+  );
+}
+
+/** 같은 등급이라도 벌었는지·잃었는지에 맞는 한 줄 */
+function gradeLine(f: Final): string {
+  const up = f.ret > 0.0005;
+  if (f.grade === "A" && !up) return "1등! 시장이 빠질 때 누구보다 잘 지켰어요.";
+  if (f.grade === "B" && !up) return "잃었지만 라이벌 대부분보다 잘 버텼어요.";
+  if (f.grade === "C" && up) return "벌었어요! 그런데 라이벌들이 더 벌었어요.";
+  if (f.grade === "C") return "시장이 어려웠어요. 중간은 지켰어요.";
+  return GRADE_LINE[f.grade];
+}
+
 export default function Result() {
   const id = query().id ?? read<string>(KEYS.last) ?? "";
   const res = useAsync(() => api.final(id), [id]);
@@ -121,7 +167,8 @@ function Body({ f, id }: { f: Final; id: string }) {
             <CountUp to={f.ret * 100} format={(n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`} duration={1.4} delay={0.4} />
           </span>
         </p>
-        <p className="res-line">{f.grade === "C" && f.ret > 0.0005 ? "벌었어요! 그런데 라이벌들이 더 벌었어요." : GRADE_LINE[f.grade]}</p>
+        <p className="res-line">{gradeLine(f)}</p>
+        <p className="muted small res-rule">등급은 순위로 정해요: 1등 A(+10% 넘으면 S) · 2등 B · 3등 C</p>
         <p className="muted small">
           최종 자산 {won(f.value)} (넣은 돈 {won(f.deposits)})
         </p>
@@ -237,7 +284,7 @@ function Body({ f, id }: { f: Final; id: string }) {
         </div>
       )}
 
-      {!demo && (
+      {!demo && f.mode !== "practice" && (
         <section className={`card rank-cta ${f.place ? "on" : ""}`} aria-labelledby="rk-h" data-ux="Inline Edit · Autosave">
           {f.mode === "daily" && f.place ? (
             <>
@@ -271,7 +318,7 @@ function Body({ f, id }: { f: Final; id: string }) {
             </p>
           ) : (
             <p>
-              <b>{f.mode === "practice" ? "연습 시즌" : "자유 플레이"}은 순위에 올라가지 않아요.</b>
+              <b>자유 플레이는 순위에 올라가지 않아요.</b>
               <br />
               <span className="muted small">모두 같은 시장으로 겨루는 &lsquo;오늘의 시드&rsquo;만 순위에 올라가요.</span>
               <br />
@@ -283,9 +330,11 @@ function Body({ f, id }: { f: Final; id: string }) {
         </section>
       )}
 
+      <Lesson f={f} />
+
       <section className="card" aria-labelledby="reveal">
         <h2 id="reveal" className="sec-title">
-          🎭 코드네임의 정체
+          🎭 가린 이름, 진짜 회사는?
         </h2>
         <p className="muted small">
           실제 기간: <b>{dateDot(f.period.from)} ~ {dateDot(f.period.to)}</b> 주간
@@ -301,6 +350,15 @@ function Body({ f, id }: { f: Final; id: string }) {
             정체 공개하기
           </button>
         ) : (
+          <>
+          {(() => {
+            const best = f.reveal.find((r) => !r.code.endsWith("ETF"));
+            return best && best.ret > 0 ? (
+              <p className="reveal-hook">
+                &lsquo;그때 <b>{best.name}</b>만 샀어도…&rsquo; <Delta x={best.ret} /> — 하지만 그땐 아무도 몰랐어요.
+              </p>
+            ) : null;
+          })()}
           <ul className="reveal">
             {f.reveal.map((r, i) => (
               <motion.li key={r.k} initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: i * 0.06 }}>
@@ -310,6 +368,7 @@ function Body({ f, id }: { f: Final; id: string }) {
               </motion.li>
             ))}
           </ul>
+          </>
         )}
       </section>
 
@@ -351,7 +410,7 @@ function Body({ f, id }: { f: Final; id: string }) {
               ))}
             </ul>
             <p className="coach-tip">💡 {coach.tip}</p>
-            <p className="muted small">{coach.source === "ai" ? `AI(${coach.model}) · 숫자·권유 검증을 통과한 답이에요` : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}</p>
+            <p className="muted small">{coach.source === "ai" ? "내 기록만 보고 쓴 조언이에요(종목 추천 없음)" : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}</p>
           </>
         )}
       </section>

@@ -27,7 +27,7 @@ export default function Home() {
   const [cont, setCont] = useState<RunOut | null>(null);
   const [busy, setBusy] = useState<Mode | null>(null);
   const [pick, setPick] = useState<Mode | null>(null);
-  // 자유 플레이 기간: 12주(약 5분) · 24주(약 10분). 고른 값은 기억한다
+  // 자유 플레이 기간: 12주(약 6분) · 24주(약 10분). 고른 값은 기억한다
   const [weeks, setWeeks] = useState<number>(() => (read<number>("ant:weeks") === 24 ? 24 : 12));
   // 처음 온 사람에게는 이야기(오프닝)를 한 번 저절로 보여 주고, 끝에서 게임 방법·첫 출근으로 잇는다
   // (교수님 피드백 '이미지 → 스토리·시나리오', 현장 후기 '게임을 이해하기 어렵다')
@@ -72,7 +72,7 @@ export default function Home() {
       <main className="page home">
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">실제 과거 시장 · 주 단위 투자 시뮬레이션</p>
+            <p className="eyebrow">진짜 있었던 주가로 하는 타임슬립 투자</p>
             <h1>
               그때로 돌아가면
               <br />
@@ -112,7 +112,7 @@ export default function Home() {
               ) : (
                 <>
                   <button className={`btn ${cont ? "ghost" : "primary"} block`} onClick={() => setPick("daily")} disabled={!!busy}>
-                    {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(5분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
+                    {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 6분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
                   </button>
                   <button className="btn ghost block" onClick={() => setPick("free")} disabled={!!busy}>
                     🎲 자유 플레이 · 12주/24주 (무작위 시장)
@@ -216,7 +216,7 @@ export default function Home() {
         <p className="disclaimer">
           과거 데이터로 만든 학습용 시뮬레이션이에요. 투자 권유가 아니며, 실제 종목명은 판이 끝난 뒤에만 공개해요.
           <br />
-          데이터: hindsight(유튜브 51개 채널 언급 · 국내·미국 주가 · 업비트 코인 시세) · AI: Gemini · 저장: Supabase
+          데이터: 유튜브 51개 채널 언급 · 국내·미국 주가 · 코인 시세(실제 과거 기록)
         </p>
       </main>
 
@@ -243,7 +243,7 @@ export default function Home() {
         {pick === "free" && (
           <div className="len-pick" role="radiogroup" aria-label="시즌 기간" data-ux="Segmented Control">
             {[
-              [12, "12주", "약 5분 · 가볍게"],
+              [12, "12주", "약 6분 · 가볍게"],
               [24, "24주", "약 10분 · 길게 버티기"],
             ].map(([n, label, sub]) => (
               <button

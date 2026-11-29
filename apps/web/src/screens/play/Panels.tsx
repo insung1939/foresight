@@ -37,13 +37,13 @@ export function Feed({ v, onOpen }: { v: View; onOpen: (k: string) => void }) {
     <div className="feed">
       <section aria-labelledby="plz">
         <h3 id="plz" className="sec-title">
-          🏟️ 화제 광장 <span className="muted small">지난주 개미가 몰린 종목</span>
+          🏟️ 화제 광장 <span className="muted small">지난주 유튜브에 많이 나온 종목</span>
         </h3>
         <PlazaView stalls={v.assets.filter((a) => !a.locked).map((a) => ({ k: a.k, code: a.code, hype: a.hype, chg: a.chg }))} onOpen={onOpen} />
       </section>
-      <section className="market-line" aria-label="지난주 시장" title="개미지수 = 실제 코스피를 시즌 시작 때 1,000으로 맞춘 값">
+      <section className="market-line" aria-label="지난주 시장" title="코스피를 시즌 시작 때 1,000으로 맞춘 값(날짜 힌트가 되지 않게)">
         <span className="muted small">지난주 시장</span>
-        <b>개미지수 {v.index[v.index.length - 1].toLocaleString("ko-KR")}</b>
+        <b>코스피 {v.index[v.index.length - 1].toLocaleString("ko-KR")}</b>
         <Delta x={ixChg} />
         <Spark data={v.index} w={64} h={24} />
       </section>
@@ -132,7 +132,7 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
         ))}
       </div>
       <p className="muted small mk-note">
-        가격은 지난주 금요일 종가 · 보유 {p.holdCount}/{v.maxHold}종목
+        가격 = 지난주 마지막 날 값 · 보유 {p.holdCount}/{v.maxHold}종목
       </p>
       {sort !== "mine" &&
         etfs.map((etf) => (
@@ -144,7 +144,7 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
               <b>
                 {etf.code} {p.qty[etf.k] ? <span className="tag held">{p.qty[etf.k].toLocaleString()}주</span> : null}
               </b>
-              <span className="ar-sub">{ETF_SUB[etf.code] ?? "고민될 땐 시장 전체를 사요 · 유튜버 말 대신 지수"}</span>
+              <span className="ar-sub">{ETF_SUB[etf.code] ?? "고르기 어려우면 한국 대표 회사들을 한 번에"}</span>
             </span>
             <span className="ar-px">
               <b>{Math.round(etf.price).toLocaleString("ko-KR")}</b>
@@ -168,7 +168,7 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
                     </span>
                     {MARKET_KO[a.market]}
                     {held ? <span className={`tag ${held < 0 ? "short" : "held"}`}>{held < 0 ? `🐻 공매도 ${(-held).toLocaleString()}주` : `${held.toLocaleString()}주`}</span> : null}
-                    {pend && <span className={`tag ${pend.s ? "short" : pend.q > 0 ? "buy" : "sell"}`}>{orderVerb(v, pend)} 대기</span>}
+                    {pend && <span className={`tag ${pend.s ? "short" : pend.q > 0 ? "buy" : "sell"}`}>{orderVerb(v, pend)} 예정</span>}
                   </span>
                 </span>
                 <Spark data={a.hist} />
@@ -226,7 +226,7 @@ export function Account({ v, orders, onOpen, onCancel, onOrder }: { v: View; ord
           )}
           {orders.length > 0 && (
             <div className="after">
-              <dt>🧾 주문 체결 뒤 현금</dt>
+              <dt>🧾 주문 뒤 남는 현금</dt>
               <dd>{won(p.cash)}</dd>
             </div>
           )}
@@ -238,7 +238,7 @@ export function Account({ v, orders, onOpen, onCancel, onOrder }: { v: View; ord
       {orders.length > 0 && (
         <section aria-labelledby="po">
           <h3 id="po" className="sec-title">
-            🧾 이번 주 주문 ({orders.length}) <span className="muted small">다음 주로 넘기면 한꺼번에 체결돼요</span>
+            🧾 이번 주 주문 ({orders.length}) <span className="muted small">다음 주로 넘기면 한꺼번에 사고팔아요</span>
           </h3>
           <ul className="order-list">
             {orders.map((o) => {
@@ -311,7 +311,7 @@ export function Account({ v, orders, onOpen, onCancel, onOrder }: { v: View; ord
               </span>
             ))}
           </p>
-          <p className="muted small">🟥 +3% 이상 · 🔴 상승 · ⬜ 보합 · 🔵 하락 · 🟦 −3% 이하</p>
+          <p className="muted small">🟥 +3% 이상 · 🔴 상승 · ⬜ 그대로 · 🔵 하락 · 🟦 −3% 이하</p>
         </section>
       )}
     </div>

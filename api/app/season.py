@@ -239,7 +239,11 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
     if mode == "practice":  # 연습은 화제가 많았던 구간에서(광장이 썰렁하지 않게)
         krx = [a for a in p["assets"][:p["etf"]] if a["market"] == "KRX"]
         heat = sorted(range(lo, hi + 1), key=lambda x: -sum(a["m"][w][0] for a in krx for w in range(x - 1, x + L)))
-        s = rng.choice(heat[:max(3, len(heat) // 4)])
+        top = heat[:max(3, len(heat) // 4)]
+        # 첫 판이 폭락장(코스피 −20~30%)이면 '어렵다'만 남는다 → 화제가 많으면서 시장이 크게 빠지지 않은 구간을 먼저
+        ix = p["index"]
+        calm = [x for x in top if ix[x + L - 1] / ix[x - 1] - 1 >= -0.05]
+        s = rng.choice(calm or top)
     else:
         s = rng.randint(lo, hi)  # 턴 t 의 가격 주 = s+t, 첫 거래 가격 = s-1 종가
     markets = [m for m in (markets or list(UNIVERSE)) if m in UNIVERSE] or ["KRX"]
@@ -284,8 +288,9 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
     deck = [e["id"] for e in EVENTS]
     rng.shuffle(deck)
     if mode == "practice":  # 연습 시즌은 쉬운 사건부터
-        deck = [d for d in ["payday", "bonus", "trip", "leading"] if d in EV][:len(cfg["events"])]
-    missions = rng.sample(list(MISSIONS), 3)
+        deck = [d for d in ["payday", "leading", "bonus", "trip"] if d in EV][:len(cfg["events"])]  # 월급 → 리딩방(제일 기억에 남는 교훈)
+    # 연습은 가르칠 것만 고정(나눠 담기 · 멘탈 지키기 · 시장 이기기), 운에 맡긴 미션(한 종목 +15% 등)은 빼고
+    missions = ["spread", "calm", "beat_ix"] if mode == "practice" else rng.sample(list(MISSIONS), 3)
     goal = _rng(f"{seed}|goal").randrange(len(rivals)) if rivals else 0  # 목표 라이벌은 무작위(결과를 보고 고르지 않는다)
     luck = _rng(f"{seed}|{nonce}|luck").sample(list(LUCK), 3)  # 카드 3장(판마다 다르게)
     return {
@@ -297,7 +302,7 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
                                "hold_weeks": 0, "cash_ratio": 0.0, "max_w": 0.0, "events": [],
                                "min_m": ch["mental"], "spread": 0, "max_gain": 0.0, "saves": 0},
         "done": False, "skip": False, "pending": None, "nonce": nonce,
-        "luckCards": luck, "luck": None, "rules": {}, "chase": {},
+        "luckCards": [] if mode == "practice" else luck, "luck": None,  # 첫 판(연습)엔 행운 카드 없이 — 팝업을 줄인다 "rules": {}, "chase": {},
     }
 
 
@@ -620,7 +625,8 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     if len(orders) > 20:
         raise GameError("한 주 주문은 20건까지예요")
 
-    hot = set(_hype_rank(st, trade_w)[:2]) - {"0"}  # 코스피 ETF 는 추격 매수가 아니다
+    # 추격 매수 = 지난주 유튜브 언급 상위 2개(실제로 3건 이상 화제였을 때만) 또는 한 주에 15% 넘게 오른 종목. 지수 ETF 는 아님
+    hot = {k for k in _hype_rank(st, trade_w)[:2] if p["assets"][st["assets"][int(k)]["i"]]["m"][trade_w][0] >= 3} - {"0"}
     sells = [o for o in orders if int(o["q"]) < 0 and not o.get("s")]
     shorts = [o for o in orders if int(o["q"]) < 0 and o.get("s")]
     buys = [o for o in orders if int(o["q"]) > 0]
@@ -643,7 +649,7 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
                 continue  # 공매도 갚기는 추격 매수가 아니다
             a = p["assets"][st["assets"][int(k)]["i"]]
             prev = a["close"][trade_w - 1]
-            if k in hot or (k != "0" and prev and a["close"][trade_w] / prev - 1 >= 0.15):
+            if a.get("sector") != "지수" and (k in hot or (prev and a["close"][trade_w] / prev - 1 >= 0.15)):
                 fomo += 1
                 st.setdefault("chase", {})[k] = True  # 추격 매수 표시: 다음 주에 떨어지면 '물림'으로 멘탈이 깎인다
         st["traits"]["fomo"] += fomo
@@ -670,6 +676,8 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     # 추격 매수는 '산 순간'이 아니라 '물렸을 때' 아프다(벌면 벌점 없음)
     bitten = [k for k in list(st.get("chase", {})) if k in st["pos"] and price(st, k, next_w) < price(st, k, trade_w)]
     st["chase"] = {}
+    if st.get("mode") == "practice":
+        bitten = []  # 연습 판은 벌점 없이(결산에서 '추격 매수 N번'으로만 알려 준다)
     if bitten:
         dm -= 4 * len(bitten)
         why.append([f"추격 매수 물림 {len(bitten)}개", -4 * len(bitten)])
@@ -695,12 +703,12 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     if n_trades == 0 and not ch.get("no_rest"):
         dm += 4
         why.append(["한 주 쉬기", 4])
-    if n_trades > 3:
+    if n_trades > 3 and st["t"] > 0:  # 첫 주는 처음 담는 주라 여러 번 사도 괜찮다
         dm -= (n_trades - 3) * 2
         why.append([f"잦은 매매({n_trades}번)", -(n_trades - 3) * 2])
     if len(st["pos"]) >= 3:
-        dm += 1
-        why.append(["나눠 담기", 1])
+        dm += 2
+        why.append(["나눠 담기", 2])
     if ch.get("gain_x") and dm > 0:
         why.append([f"{ch['name']} 회복 ×{ch['gain_x']:g}", round(dm * (ch["gain_x"] - 1))])
         dm = round(dm * ch["gain_x"])
@@ -1043,13 +1051,15 @@ def title_of(st: dict) -> dict:
 
 
 def grade_of(ret: float, rank: int) -> str:
-    if rank == 1 and ret >= 0.15:
+    """등급은 '누구보다 잘했나'(순위) 중심. 시장이 −20% 빠진 시즌에 −3% 로 1등이면 잘한 것이다
+    (예전엔 수익이 마이너스면 1등이어도 D → 초보가 '잘 버텼는데 왜 D?' 하고 혼란)."""
+    if rank == 1 and ret >= 0.10:
         return "S"
-    if rank == 1 and ret > 0:
+    if rank == 1:
         return "A"
-    if rank <= 3 and ret > 0:
+    if rank == 2 or (rank == 3 and ret > 0):
         return "B"
-    if ret >= 0:
+    if ret >= 0 or rank == 3:
         return "C"
     if ret >= -0.15:
         return "D"
