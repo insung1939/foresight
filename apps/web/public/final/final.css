@@ -345,3 +345,36 @@
 .stack .dlog { display: flex; flex-direction: column; }
 .stack .jscore { flex-wrap: wrap; } .stack .judge, .stack .howx > * { min-width: 0; max-width: 100%; }
 .stack .stage { overflow-x: clip; }
+
+/* ── 12-05 3차: 글 더 줄이기 ── */
+.fcover .lead { font-size: 34px; }
+.sw { align-items: flex-start; justify-content: center; } .sw b { font-size: 54px; line-height: 1; } .sw span { font-size: 24px; font-weight: 800; color: var(--ink); line-height: 1.35; }
+.mk-l { display: flex; align-items: center; } .cmp.wide { font-size: 24px; } .cmp.wide td, .cmp.wide th { padding-top: 20px; padding-bottom: 20px; }
+.week-loop li { justify-content: center; } .week-loop b { font-size: 22px; }
+.fbc q { font-size: 24px; } .fbc li b { font-size: 30px; } .fbc ul { justify-content: space-evenly; }
+.fbsum { text-align: center; font-size: 26px; font-weight: 800; color: var(--sub); } .fbsum b { font-size: 44px; font-weight: 900; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; margin-right: 6px; }
+.gate7 { display: flex; align-items: center; gap: 14px; margin-top: 10px; } .gate7 b { font-size: 96px; font-weight: 900; line-height: 1; color: var(--ok); } .gate7 span { font-size: 20px; font-weight: 800; line-height: 1.4; }
+.apis { text-align: center; font-size: 20px; }
+.fails li { align-items: center; text-align: center; } .fails b { font-size: 26px; } .fails span { font-size: 22px; color: var(--ok); font-weight: 800; } .fails span::before { content: "→ "; }
+.fails.learn li { text-align: left; align-items: flex-start; } .fails.learn span::before { content: ""; }
+.nfr .nf { justify-content: center; gap: 26px; } .nfr .nbig b { font-size: 110px; } .nfr .nf.hl .nbig b { font-size: 96px; } .nfr .nbig > small { font-size: 26px; } .nfr .nh { font-size: 28px; }
+.lims.big { gap: 18px; } .lims.big li { padding: 22px 26px; flex-direction: row; align-items: baseline; gap: 14px; } .lims.big b { font-size: 34px; } .lims.big span { font-size: 22px; }
+.road .rl .next { margin-top: 22px; font-size: 30px; font-weight: 800; }
+.lim-art { max-height: 420px; margin-top: 0; }
+.uxg li { font-size: 20px; padding: 8px 16px; } .uxg p { font-size: 22px; }
+.stack .nfr .nbig b, .stack .nfr .nf.hl .nbig b { font-size: 56px; } .stack .sw b { font-size: 36px; } .stack .fbc li b { font-size: 22px; } .stack .fbc q { font-size: 18px; } .stack .lims.big b { font-size: 22px; } .stack .gate7 b { font-size: 60px; }
+.loop-h { margin-top: auto; font-size: 24px; } .loop-h + .week-loop { margin-top: 14px; }
+.week-loop li { padding: 30px 14px; gap: 12px; } .week-loop i { font-size: 52px; } .week-loop i.play { width: 64px; height: 64px; font-size: 30px; } .week-loop b { font-size: 26px; }
+.aix .ai-c { justify-content: center; gap: 26px; } .aix .nh { font-size: 30px; } .aix .ai-flow { font-size: 24px; } .aix .prompt { font-size: 21px; margin-top: 0; } .aix .chk7 li { font-size: 22px; } .aix .nbig b { font-size: 84px; } .aix .nbig small { font-size: 24px; }
+.stack .week-loop li { padding: 14px; } .stack .week-loop i { font-size: 30px; } .stack .aix .nbig b { font-size: 48px; } .stack .aix .nh { font-size: 22px; } .stack .aix .ai-flow, .stack .aix .prompt, .stack .aix .chk7 li { font-size: 16px; }
+/* 11·12장: 가운데 빈 띠 없애기 — 위 묶음을 세로로 키운다 */
+#data .dpipe { flex: 1; align-items: stretch; } #data .dp { justify-content: center; } #data .dp-arrow { align-self: center; }
+#arch .layers { flex: 1; align-items: stretch; } #arch .ly { justify-content: center; } #arch .ly-arrow { align-self: center; }
+#arch .fails { margin-top: 18px; } #arch .fails li { padding: 26px 22px; }
+.stack #data .dpipe, .stack #arch .layers { flex: none; }
+/* 14·16장 채우기 */
+#how .howx { align-items: stretch; } #how table.pr { height: 100%; font-size: 26px; } #how table.pr td { padding-top: 26px; padding-bottom: 26px; }
+#how .judge { margin-top: 30px; justify-content: center; gap: 24px; } #how .judge .nh { font-size: 28px; } #how .jd { font-size: 24px; } #how .ai-l li { font-size: 24px; }
+#how .jscore { flex-wrap: wrap; row-gap: 10px; } #how .jscore b { font-size: 76px; } #how .jscore span { font-size: 34px; } #how .jscore small { font-size: 18px; flex-basis: 100%; }
+.lims.big { flex: 1; } .lims.big li { flex: 1; align-items: center; } .lims.big b span { font-size: inherit; color: inherit; font-weight: inherit; }
+.stack #how table.pr { font-size: 15px; height: auto; } .stack #how table.pr td { padding-top: 10px; padding-bottom: 10px; } .stack #how .jscore b { font-size: 44px; } .stack #how .jd, .stack #how .ai-l li { font-size: 16px; }

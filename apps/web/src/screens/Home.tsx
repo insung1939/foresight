@@ -86,7 +86,7 @@ export default function Home() {
               <br />
               <span className="grad">부자 될 수 있을까?</span>
             </h1>
-            <p className="lead">1,000만 원과 폰 하나 들고, 진짜 있었던 시장의 석 달(12주)로 떨어졌다. 유튜버보다, 코스피보다 더 벌 수 있을까?</p>
+            <p className="lead">진짜 있었던 시장 12주를 5분에. 유튜버보다 더 벌 수 있을까?</p>
             <div className="cta">
               <button className="btn manual-btn block" onClick={() => setManual(true)} data-ux="Help · Onboarding">
                 📖 게임 방법 1분 만에 보기
@@ -147,22 +147,22 @@ export default function Home() {
             <li>
               <span className="st-ic">📱</span>
               <b>월요일 아침 피드</b>
-              <span>지난주 유튜브에서 뭐가 떴는지 봐요. 종목 이름은 비밀!</span>
+              <span>종목 이름은 비밀!</span>
             </li>
             <li>
               <span className="st-ic">🛒</span>
               <b>사고팔고, 물어보고</b>
-              <span>최대 5종목까지. 궁금하면 🐳 범고래 박사한테 물어봐요.</span>
+              <span>궁금하면 🐳 박사에게</span>
             </li>
             <li>
               <span className="st-ic">▶</span>
               <b>다음 주</b>
-              <span>그 주 진짜 가격으로 결과가 나와요. 멘탈도 같이 출렁!</span>
+              <span>진짜 가격으로 결과가</span>
             </li>
             <li>
               <span className="st-ic">🏁</span>
               <b>결산 · 별 모으기</b>
-              <span>유튜버랑 순위를 겨루고, 모은 별로 내 방을 꾸며요.</span>
+              <span>별로 내 방 꾸미기 🎹 ♨️</span>
             </li>
           </ol>
           <button className="link center" onClick={() => setManual(true)}>

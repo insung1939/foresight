@@ -76,7 +76,7 @@ export function RoomView({ char, items, mood = "happy", height = 300, outfit, ke
           </div>
         </div>
       )}
-      {on && <p className="room-hint">👆 바닥을 누르면 걸어가요 · 가구와 개미를 눌러 보세요{keys && window.matchMedia?.("(pointer: fine)").matches ? " · ⌨️ 방향키로도 움직여요 · 끌어서 둘러보기" : keys ? " · 끌어서 둘러보기" : ""}{keys && items.includes("duplex") ? " · 🪜 2층 바닥·계단을 누르면 올라가요 · 🛝 미끄럼틀을 눌러 보세요" : ""}</p>}
+      {on && <p className="room-hint">👆 바닥·가구를 눌러 보세요 · 🛏️ 침대{items.includes("penthouse") ? " · 🎹 피아노" : ""}{items.includes("jacuzzi") ? " · 🛁 온천" : ""}{keys && items.includes("duplex") ? " · 🛝 미끄럼틀" : ""}</p>}
       <Toggle on={on} set={set} />
     </div>
   );

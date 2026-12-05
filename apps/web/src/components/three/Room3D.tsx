@@ -30,6 +30,7 @@ import {
 import { CHAR_META, type CharId } from "../Characters";
 import { Ant3D } from "./Ant3D";
 import { BigAquarium, TANK } from "./Aquarium";
+import { sfx, tune } from "../../lib/sfx";
 import { Inst, LINES_PLUS, Mezzanine, PLUS, Roamers, slidePath, stairPath } from "./RoomPlus";
 
 
@@ -1201,18 +1202,25 @@ function Dining({ L }: { L: Layout }) {
 // ---------------------------------------------------------------- 개미(걷기 + 말풍선)
 /** 개미가 지나갈 점들. v = 그 구간 속도(미끄럼틀은 빠르게) */
 export type Way = { p: Vector3; v?: number };
-function Walker({ color, accent, mood, outfit, route, here, say, onTapAnt, start }: { color: string; accent: string; mood: string; outfit?: string | null; route: { current: Way[] }; here: { current: Vector3 }; say: string | null; onTapAnt: () => void; start: [number, number] }) {
+type Pose = { y: number; amp: number; k: number; face?: number };
+function Walker({ color, accent, mood, outfit, route, here, say, onTapAnt, start, arrive, pose }: { color: string; accent: string; mood: string; outfit?: string | null; route: { current: Way[] }; here: { current: Vector3 }; say: string | null; onTapAnt: () => void; arrive: { current: null | (() => void) }; pose: { current: Pose | null }; start: [number, number] }) {
   const g = useRef<Group>(null);
   const walking = useRef(false);
-  useFrame((_, dt) => {
+  useFrame((st, dt) => {
     if (!g.current) return;
     const p = g.current.position;
     let w = route.current[0];
+    const moving = !!w;
     while (w && p.distanceTo(w.p) < 0.04) {
       route.current.shift();
       w = route.current[0];
     }
     walking.current = !!w;
+    if (moving && !w && arrive.current) {
+      const f = arrive.current; // 가구에 도착: 앉기·담그기·연주 시작
+      arrive.current = null;
+      f();
+    }
     if (w) {
       const d = w.p.clone().sub(p);
       const len = d.length();
@@ -1223,7 +1231,9 @@ function Walker({ color, accent, mood, outfit, route, here, say, onTapAnt, start
         g.current.rotation.y += diff * Math.min(1, dt * 10);
       }
     } else {
-      let diff = 0.75 - g.current.rotation.y;
+      const ps = pose.current;
+      if (ps) p.y = ps.y + Math.abs(Math.sin(st.clock.elapsedTime * ps.k)) * ps.amp;
+      let diff = (ps?.face ?? 0.75) - g.current.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       g.current.rotation.y += diff * Math.min(1, dt * 2);
     }
@@ -1363,6 +1373,12 @@ const LINES: Record<string, string[]> = {
   piano: ["🎹 도레미… 수익률 송", "연주는 못 하지만 멋있잖아"],
   dining: ["오늘은 파티다 🥂", "다 같이 밥 먹자!"],
 };
+// 피아노 곡(누구나 아는 옛 동요·고전 한 소절)
+const SONGS = [
+  { name: "반짝반짝 작은 별 ✨", notes: [262, 262, 392, 392, 440, 440, 392, 0, 349, 349, 330, 330, 294, 294, 262] },
+  { name: "엘리제를 위하여", notes: [659, 622, 659, 622, 659, 494, 587, 523, 440, 0, 262, 330, 440, 494] },
+  { name: "환희의 송가 (수익률 송)", notes: [330, 330, 349, 392, 392, 349, 330, 294, 262, 262, 294, 330, 330, 294, 294] },
+];
 const ANT_LINES = ["안녕! 🐜", "오늘의 시드 해 볼래?", "미션 깨면 별을 받아!", "별 모으면 가구가 생겨", "간지러워 ㅋㅋ", "범고래 박사님 보고 싶다 🐳"];
 
 // ---------------------------------------------------------------- 방
@@ -1377,6 +1393,10 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
   const route = useRef<Way[]>([]);
   const here = useRef(new Vector3(start[0], 0, start[1]));
   const last = useRef<[number, number]>(start); // 방향키 기준점
+  const arrive = useRef<null | (() => void)>(null); // 가구에 도착하면 할 일
+  const pose = useRef<Pose | null>(null); // 앉기·담그기·연주 중 자세
+  const leave = useRef<Way[] | null>(null); // 가구에서 내려오는 길
+  const song = useRef(0);
   const [follow, setFollow] = useState(false);
   // 느린 기기: 프레임이 떨어지면 해상도·후처리를 낮춘다
   const [low, setLow] = useState(false);
@@ -1401,11 +1421,27 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
   /** 가고 싶은 곳까지 길 만들기: 층이 다르면 나선 계단을 거친다 */
   const walkTo = (x: number, z: number, up = false) => {
     up = up && L.loft;
+    arrive.current = null;
+    pose.current = null;
+    const out = leave.current ?? [];
+    leave.current = null;
     const dst: Way = { p: up ? new Vector3(clampUX(x), L.MZ, clampUZ(z)) : new Vector3(clampX(x), 0, clampZ(z)) };
     last.current = [dst.p.x, dst.p.z];
     const was = upNow();
     const st = stairPath(L).map((p) => ({ p, v: 1.6 }));
-    route.current = was === up ? [dst] : up ? [...st, dst] : [...st.reverse(), dst];
+    route.current = [...out, ...(was === up ? [dst] : up ? [...st, dst] : [...st.reverse(), dst])];
+  };
+  /** 가구에 올라타기: 앞까지 걸어간 뒤 폴짝 → 자세 잡고 한마디. 다른 곳을 누르면 내려온다 */
+  const hopOn = (stand: Stand, path: [number, number, number][], ps: Pose, onDone: () => void) => {
+    walkTo(stand[0], stand[1]);
+    const floor = route.current[route.current.length - 1].p.clone();
+    const ways = path.map(([x, y, z]) => ({ p: new Vector3(x, y, z), v: 2.6 }));
+    route.current.push(...ways);
+    leave.current = [...ways.slice(0, -1).reverse(), { p: floor, v: 2.6 }];
+    arrive.current = () => {
+      pose.current = ps;
+      onDone();
+    };
   };
   /** 미끄럼틀 타기: (1층이면 계단으로 올라가서) 꼭대기 → 슈웅 → 거실 */
   const ride = () => {
@@ -1432,6 +1468,31 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
     if (id === "slide") {
       ride();
       speak("2층에서 슈웅~ 🛝", 400);
+      return;
+    }
+    const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
+    if (id === "jacuzzi") {
+      // 자쿠지: 가장자리를 넘어 물속으로 퐁당
+      hopOn(stand, [[2.06, 0.9, 1.07], [2.72, 0.14, 0.74]], { y: 0.14, amp: 0.025, k: 1.6 }, () => {
+        sfx("whoosh");
+        speak(pick(["아~ 좋다… ♨️", "보글보글… 멘탈 회복 중 🛁", "고무 오리야, 오늘 장은 어땠니? 🦆"]));
+      });
+      return;
+    }
+    if (id === "piano") {
+      // 피아노: 의자에 앉아 한 곡(누를 때마다 다른 곡)
+      hopOn(stand, [[L.hx - 1.77, 0.52, -0.11]], { y: 0.52, amp: 0.035, k: 4.2 }, () => {
+        const s = SONGS[song.current++ % SONGS.length];
+        speak(tune(s.notes) ? `🎹 ${s.name}` : "🎹 소리를 켜면 연주가 들려요");
+      });
+      return;
+    }
+    if (id === "bed") {
+      hopOn(stand, [[-L.hx + 1.12, 0.62, L.bedZ]], { y: 0.62, amp: 0.22, k: 5 }, () => speak(pick(["침대에서 방방! 🛏️", "수익 난 날은 뛰어야지!", "5분만 더 잘래… 😴"])));
+      return;
+    }
+    if (id === "sofa") {
+      hopOn(stand, [[L.sofaX, 0.56, L.hz - 0.7]], { y: 0.56, amp: 0, k: 1, face: Math.PI }, () => speak(pick(LINES.sofa)));
       return;
     }
     walkTo(stand[0], stand[1], stand[2] === 1);
@@ -1646,7 +1707,7 @@ export function Room({ char = "office", items, mood = "happy", height = 300, out
         ))}
         <Roamers L={L} has={has} speak={speak} />
 
-        <Walker color={m.body} accent={m.accent} mood={mood} outfit={outfit} route={route} here={here} say={say} start={start} onTapAnt={() => speak(ANT_LINES[Math.floor(Math.random() * ANT_LINES.length)])} />
+        <Walker color={m.body} accent={m.accent} mood={mood} outfit={outfit} route={route} here={here} say={say} start={start} arrive={arrive} pose={pose} onTapAnt={() => speak(ANT_LINES[Math.floor(Math.random() * ANT_LINES.length)])} />
 
       </Canvas>
       {!ready && (

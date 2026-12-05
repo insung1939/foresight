@@ -149,6 +149,19 @@ export function sfx(name: Name) {
   }
 }
 
+/** 내 방 피아노: 음 높이(Hz) 목록을 차례로 친다. 소리가 꺼져 있으면 false */
+export function tune(notes: number[], step = 0.24) {
+  if (!on) return false;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+    notes.forEach((f, i) => f > 0 && tone(f, i * step, step * 2.4, "triangle", 0.13));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** 휴대폰 진동(지원할 때만) */
 export function buzz(pattern: number | number[]) {
   if (!on) return;

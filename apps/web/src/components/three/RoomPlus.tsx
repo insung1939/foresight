@@ -7,7 +7,7 @@
 import { RoundedBox } from "./RBox";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { CanvasTexture, CatmullRomCurve3, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, TubeGeometry, Vector3, type Group, type InstancedMesh, type Mesh, type PointLight } from "three";
+import { CanvasTexture, CatmullRomCurve3, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, TubeGeometry, Vector3, type Group, type InstancedMesh, type Mesh, type MeshStandardMaterial, type PointLight } from "three";
 import { fabric, marble, rnd, tex, useTexRepeat, woodFloor, type Layout } from "./Room3D";
 
 type V3 = [number, number, number];
@@ -1151,8 +1151,17 @@ function BigTree({ L }: { L: Layout }) {
 
 function Jacuzzi(_: { L: Layout }) {
   const water = useRef<Mesh>(null);
+  const steam = useRef<Group>(null);
   useFrame((s) => {
-    if (water.current) water.current.position.y = 0.52 + Math.sin(s.clock.elapsedTime * 2) * 0.008;
+    const t = s.clock.elapsedTime;
+    if (water.current) water.current.position.y = 0.52 + Math.sin(t * 2) * 0.008;
+    // 김이 모락모락: 올라가며 커지고 옅어진다
+    steam.current?.children.forEach((c, i) => {
+      const u = (t * 0.22 + i / 5) % 1;
+      c.position.y = 0.6 + u * 1.1;
+      c.scale.setScalar(0.5 + u * 1.2);
+      ((c as Mesh).material as MeshStandardMaterial).opacity = 0.22 * (1 - u);
+    });
   });
   return (
     <group position={[3.0, 0, 0.6]}>
@@ -1174,6 +1183,14 @@ function Jacuzzi(_: { L: Layout }) {
           <meshStandardMaterial color="#fff" transparent opacity={0.8} />
         </mesh>
       ))}
+      <group ref={steam}>
+        {Array.from({ length: 5 }, (_, i) => (
+          <mesh key={i} position={[Math.cos(i * 2.4) * 0.45, 0.6, Math.sin(i * 2.4) * 0.45]}>
+            <sphereGeometry args={[0.16, 10, 8]} />
+            <meshStandardMaterial color="#ffffff" transparent opacity={0.2} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
       {/* 고무 오리 */}
       <group position={[0.35, 0.56, 0.2]}>
         <mesh scale={[1.2, 0.9, 1]}>
@@ -1499,7 +1516,7 @@ export const LINES_PLUS: Record<string, string[]> = {
   trading: ["모니터 여섯 대! 🖥️", "프로 트레이더 모드"],
   chandelier: ["반짝반짝 ✨", "샹들리에라니…"],
   tree: ["실내에 나무가! 🌳", "공기 좋다"],
-  jacuzzi: ["보글보글 🛁", "고무 오리 안녕"],
+  jacuzzi: ["보글보글 🛁", "고무 오리 안녕"], // 누르면 물속으로 들어간다(Room3D visit)
   drone: ["드론이 날아다녀 🚁", "항공 촬영 중"],
   globe: ["다음 투자처는 어디? 🌍", "세계는 넓다"],
   car: ["내 첫 슈퍼카 🏎️", "운전은… 못 해"],
