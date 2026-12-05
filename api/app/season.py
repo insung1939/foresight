@@ -561,8 +561,9 @@ def _apply_event(st: dict, choice: int, week: int, note: list) -> dict:
         fx["cash"] = fx["cash"] * _char(st).get("event_x", 1)
     v = value(st, week)
     st["cash"] += fx.get("cash", 0)
+    if fx.get("cash", 0):
+        st["deposits"] += fx["cash"]  # 사건으로 쓴 돈(−)도 '넣은 돈'에서 뺀다 → 최종 자산 − 넣은 돈 = 투자로 번 돈
     if fx.get("cash", 0) > 0:
-        st["deposits"] += fx["cash"]
         st["traits"]["saves"] = st["traits"].get("saves", 0) + 1
     st["mental"] = max(0, min(100, st["mental"] + fx.get("mental", 0)))
     st["skip"] = bool(fx.get("skip"))
@@ -616,6 +617,8 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     p = pack.load()
     note: list = []
     event = None
+    # 수익률의 분모: 주문 전 자산 + 이번 턴에 들어오고 나간 돈(사건의 월급·지출). 수수료는 여기서 빠지지 않으니 수익률에 그대로 잡힌다
+    v0, dep0 = value(st, trade_w), st["deposits"]
     if st["pending"] is not None:
         if choice is None:
             raise GameError("이번 주 사건에 먼저 답해 주세요")
@@ -632,7 +635,7 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     buys = [o for o in orders if int(o["q"]) > 0]
     for o in sells + shorts + buys:
         k = str(o["k"])
-        if not k.isdigit() or int(k) >= len(st["assets"]):
+        if not (k.isascii() and k.isdigit()) or int(k) >= len(st["assets"]):
             raise GameError("없는 종목이에요")
     snapshot = json.dumps(st)
     try:
@@ -662,7 +665,8 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     _apply_rules(st, trade_w, note)
 
     # 시장이 움직인다
-    before = value(st, trade_w)
+    # (예전엔 주문을 체결한 '뒤'의 자산을 분모로 써서 수수료가 수익률·순위에 전혀 안 잡혔다 — 독립 심사에서 발견)
+    before = v0 + (st["deposits"] - dep0)
     after = value(st, next_w)
     r = after / before - 1 if before > 0 else 0.0
     # 공매도 마진콜: 공매도한 값보다 50% 넘게 오르면 이번 주 종가로 강제로 갚는다
@@ -729,7 +733,7 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
         st["mental"] = 20
 
     # 기록
-    w = after if not panic else value(st, next_w)
+    w = after if not (panic or margin) else value(st, next_w)  # 강제 청산 수수료까지 뺀 값(검산: 현금 + 보유 평가액과 같아야 한다)
     tr = st["traits"]
     tr["cash_ratio"] += min(1.0, max(0.0, st["cash"] / w)) if w else 1
     tr["min_m"] = min(tr.get("min_m", 100), st["mental"])
@@ -750,7 +754,7 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
         "top": [[str(k), round(x, 4)] for k, x in movers[:3]], "bottom": [[str(k), round(x, 4)] for k, x in movers[-2:]],
         "index": round(p["index"][next_w] / p["index"][trade_w] - 1, 5),
         "rivals": [round(p["channels"][c]["r"][next_w], 5) for c in st["rivals"]],
-        "luck": _weekly_luck(st, t),
+        "luck": _weekly_luck(st, t) if t + 1 < slen(st) else None,  # 마지막 주엔 없음(쓸 수 없는 돈이 '넣은 돈'에만 잡혀 결산이 어긋났다)
     }
     hit = [at for at, _ in miles_of(st) if st["twr"] - 1 >= at and at not in st.setdefault("miles", [])]
     st["miles"] += hit
@@ -830,6 +834,8 @@ def play_weeks(st: dict, n: int) -> list[dict]:
     for _ in range(max(1, min(n, 8))):
         if st["done"] or st["pending"] is not None:
             break
+        if out and slen(st) - st["t"] <= 1:
+            break  # 마지막 주는 빨리 감기로 넘기지 않는다(마감은 직접 누르게)
         out.append(play_turn(st, []))
         if out[-1]["panic"]:
             break
@@ -1066,6 +1072,24 @@ def grade_of(ret: float, rank: int) -> str:
     return "F"
 
 
+def audit(st: dict) -> dict:
+    """검산: 결산 숫자를 '다른 길'로 한 번 더 계산해 맞는지 본다(화면·AI 코치에 나가기 전).
+    ① 수익률 = 주별 수익률을 이어 곱한 값  ② 최종 자산 = 현금 + 보유 수량 × 마지막 주 종가  ③ 번 돈 = 최종 자산 − 넣은 돈"""
+    hist = st["hist"]
+    chained = 1.0
+    for h in hist:
+        chained *= 1 + h["r"]
+    end_w = st["s"] + len(hist) - 1
+    recount = value(st, end_w) if hist else st["cash"]
+    shown = hist[-1]["v"] if hist else st["deposits"]
+    return {
+        "ret": {"shown": round(st["twr"] - 1, 5), "recalc": round(chained - 1, 5), "ok": abs(chained - st["twr"]) < 5e-4},
+        "value": {"shown": shown, "recalc": round(recount), "ok": abs(recount - shown) <= max(2, shown * 1e-6)},
+        "profit": round(shown - st["deposits"]),
+        "ok": abs(chained - st["twr"]) < 5e-4 and abs(recount - shown) <= max(2, shown * 1e-6),
+    }
+
+
 def final(st: dict) -> dict:
     if not st["done"]:
         raise GameError("아직 끝나지 않았어요")
@@ -1111,7 +1135,7 @@ def final(st: dict) -> dict:
         curves["index"].append(round(p["index"][w] / p["index"][s - 1], 4))
     return {
         "ret": round(me, 5), "value": st["hist"][-1]["v"] if st["hist"] else st["deposits"], "deposits": st["deposits"],
-        "grade": grade_of(me, rank), "rank": rank, "of": len(board), "board": board,
+        "grade": grade_of(me, rank), "rank": rank, "of": len(board), "board": board, "audit": audit(st),
         "title": title_of(st), "reveal": reveal, "curves": curves, "missions": ms, "stars": stars, "goal": goal, "mileStars": mile_stars,
         "mode": st.get("mode", "free"), "char": st.get("char", "office"), "len": slen(st),
         "rivalNames": [p["channels"][c]["name"] for c in st["rivals"]],

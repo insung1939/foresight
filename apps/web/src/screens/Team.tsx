@@ -83,7 +83,7 @@ export default function Team() {
               <b>문제</b> 유튜버 말이 얼마나 맞았는지 확인할 곳이 없고, 실전 연습은 진짜 돈을 잃으며 결과를 알기까지 몇 달이 걸린다
             </li>
             <li>
-              <b>해결</b> 실제 과거 시장을 압축해서(12주 → 약 6분) 안전하게 겪게 하고, 같은 기간 유튜버를 따라 샀을 때와 나란히 비교한다
+              <b>해결</b> 실제 과거 시장을 압축해서(12주 → 약 5분) 안전하게 겪게 하고, 같은 기간 유튜버를 따라 샀을 때와 나란히 비교한다
             </li>
           </ul>
           <h3 className="sub-h">시나리오 — 한 사람의 하루로 보면</h3>
@@ -125,7 +125,7 @@ export default function Team() {
               </tr>
               <tr>
                 <td>&ldquo;결과를 몇 달씩 기다리기 싫다&rdquo;</td>
-                <td>1턴 = 실제 1주, 12주를 약 6분에</td>
+                <td>1턴 = 실제 1주, 12주를 약 5분에</td>
               </tr>
               <tr>
                 <td>&ldquo;내가 뭘 잘못하는지 모르겠다&rdquo;</td>
@@ -183,7 +183,7 @@ export default function Team() {
                 ["증권사 모의투자(예: 키움증권 영웅문 모의투자)", "–", "–(실시간, 몇 주 대기)", "–", "–", "△"],
                 ["투자 유튜브·종목 토론방", "–", "–", "–", "–", "△"],
                 ["금융교육 강의·퀴즈(예: 금융감독원 금융교육 콘텐츠)", "–", "●", "–", "–", "–"],
-                ["타임슬립 개미", "●", "●(6분에 12주)", "●(고스트 라이벌)", "●(시점 제한 RAG)", "●"],
+                ["타임슬립 개미", "●", "●(5분에 12주)", "●(고스트 라이벌)", "●(시점 제한 RAG)", "●"],
               ].map((r) => (
                 <tr key={r[0]} className={r[0] === "타임슬립 개미" ? "me-row" : ""}>
                   {r.map((c, i) => (
@@ -197,11 +197,11 @@ export default function Team() {
           <div className="swot">
             <div>
               <b>S 강점</b>
-              <span>hindsight 5.4만 언급·31.7만 시세 실데이터, 미래 정보 차단(테스트), 유튜버 고스트 라이벌, 6분 한 판</span>
+              <span>hindsight 5.5만 언급·32만 시세 실데이터, 미래 정보 차단(테스트), 유튜버 고스트 라이벌, 5분 한 판</span>
             </div>
             <div>
               <b>W 약점</b>
-              <span>데이터 기간 약 15개월(같은 시장이 반복될 수 있음), 무료 AI 한도, 첫 접속 지연</span>
+              <span>데이터 기간 67주(약 15개월)(같은 시장이 반복될 수 있음), 무료 AI 한도, 첫 접속 지연</span>
             </div>
             <div>
               <b>O 기회</b>
@@ -364,7 +364,7 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json · rag_docs
           <h2 className="sec-title">08 · AI — 범고래 박사(시점 제한 RAG) · 결산 코치</h2>
           <ul className="dots">
             <li>
-              <b>범고래 박사</b> 종목 시트에서 질문 → Gemini 임베딩(gemini-embedding-001, 256차원) → <b>Supabase pgvector</b>에서 &lsquo;이번 판 종목 AND 지금 보이는 주 이하 AND 최근 12주&rsquo; 조건으로 코사인 검색 + 최근성 가산 → Gemini 가 출처 id 를 달아 답(JSON) → 검증 6가지(형식·인용 실재·숫자 출처·권유·진짜 이름·길이) → 1번 재시도 → 실패하면 검색 결과만
+              <b>범고래 박사</b> 종목 시트에서 질문 → Gemini 임베딩(gemini-embedding-001, 256차원) → <b>Supabase pgvector</b>에서 &lsquo;이번 판 종목 AND 지금 보이는 주 이하 AND 최근 12주&rsquo; 조건으로 코사인 검색 + 최근성 가산 → Gemini 가 출처 id 를 달아 답(JSON) → 검증 7가지(형식·인용 실재·숫자 출처·권유·진짜 이름·길이·물어본 종목) → 1번 재시도 → 실패하면 검색 결과만
             </li>
             <li>미래 문서는 SQL 단계에서 걸러져 모델에 가지 않는다. 테스트가 매번 확인</li>
             <li>
@@ -374,8 +374,11 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json · rag_docs
               <b>코치</b> 결산이 끝나면 내 거래 기록(수익률·순위·거래 횟수·추격 매수·현금 비중·사건 선택)만 넘겨 세 줄 피드백
             </li>
             <li>종목 추천·시장 전망 금지. JSON 스키마로 형식 강제</li>
+            <li>
+              <b>검산</b> 계산은 AI에게 시키지 않는다. 수익률·순위·등급은 서버 규칙 엔진이 계산하고, 결산 때 다른 방법(주별 수익률을 이어 곱한 값 · 현금 + 보유 수량 × 마지막 주 값)으로 한 번 더 구해 맞을 때만 화면에 &lsquo;🧮 검산 완료&rsquo;. AI 코치 답 속 숫자는 결산 자료에 있는 값만 통과하고, 통과하면 &lsquo;✅ 숫자 N개 검증&rsquo;을 함께 보여 준다
+            </li>
             <li>검증 3가지: 넘긴 자료에 없는 숫자 · 직접 권유 표현 · 길이 → 실패하면 이유를 알려 1번 재시도 → 그래도 실패하면 규칙 답</li>
-            <li>게임 중 질문은 Gemini 3.5 Flash-Lite(빠름) → Flash, 결산 코치는 Flash → Flash-Lite → 실패하면 규칙 답(운영). 로컬 개발에서 키가 없으면 Ollama(수업 3주차 qwen3.5:4b). 모든 호출 기록(지연·토큰·통과 여부)</li>
+            <li>게임 중 질문과 결산 코치 모두 Gemini 3.5 Flash-Lite(빠름·생각 최소) → Flash → 실패하면 규칙 답(운영). 로컬 개발에서 키가 없으면 Ollama(수업 3주차 qwen3.5:4b). 모든 호출 기록(지연·토큰·통과 여부)</li>
           </ul>
           <p className="callout">
             짓궂은 질문 30개(미래 예측·투자 권유·실명·숫자 날조·규칙 무시 유도 포함) 평가: <b>화면에 문제 있는 답 0개</b>(25개는 실제 pgvector 검색), 응답 중간값 1.8초 — GitHub <code>docs/ai-eval.md</code>. 검증이 실제로 잡은 실패와 고친 방법은 <code>docs/ux-log.md</code> R13~R16.
@@ -479,11 +482,15 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json · rag_docs
               <li key={x.name}>
                 <b>{x.name}</b>
                 <span className="muted small">{x.role || "팀원"}</span>
+                {x.did && <span className="muted small">{x.did}</span>}
               </li>
             ))}
           </ul>
           <div className="two-col" style={{ marginTop: 14 }}>
             <ul className="dots">
+              <li>
+                발표 자료 <a href="/final/">{TEAM.links.service}/final/</a>
+              </li>
               <li>
                 서비스 <a href={TEAM.links.service}>{TEAM.links.service}</a>
               </li>

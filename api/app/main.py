@@ -104,7 +104,7 @@ class NewRun(BaseModel):
 
 
 class Order(BaseModel):
-    k: str = Field(..., description="종목 번호(view.assets[].k)")
+    k: str = Field(..., pattern=r"^[0-9]{1,3}$", description="종목 번호(view.assets[].k)")
     q: int = Field(..., description="수량. 사면 +(공매도 종목이면 갚기), 팔면 −")
     s: bool = Field(False, description="공매도(q 는 −). 가진 게 없는 종목을 빌려서 판다")
 
@@ -112,6 +112,7 @@ class Order(BaseModel):
 class Turn(BaseModel):
     orders: list[Order] = Field(default_factory=list, max_length=20)
     choice: int | None = Field(None, description="이번 주 사건이 있으면 고른 선택지 번호")
+    t: int | None = Field(None, ge=0, description="화면이 보고 있는 주차(view.t). 서버의 주차와 다르면 409 — 느린 응답 뒤 다시 눌러도 같은 주문이 두 번 처리되지 않는다")
 
 
 class Nick(BaseModel):
@@ -180,6 +181,8 @@ def get_state(rid: str, s: S = Depends(db)):
 def turn(rid: str, body: Turn, s: S = Depends(db)):
     r = get_run(s, rid)
     st = dict(r.state)
+    if body.t is not None and body.t != st["t"]:
+        raise HTTPException(409, "이미 처리된 주예요. 화면을 새로 고칠게요")
     try:
         week = game.play_turn(st, [o.model_dump() for o in body.orders], body.choice)
     except game.GameError as e:
@@ -202,9 +205,10 @@ def _finish(s: S, r: Run, st: dict) -> dict | None:
         r.beat_yt = sum(1 for b in fin["board"] if b["who"] == "yt" and b["ret"] < fin["ret"])
         r.beat_ix = fin["ret"] > next(b["ret"] for b in fin["board"] if b["who"] == "index")
         if r.mode == "daily" and r.device:
-            first = s.scalar(select(func.count()).select_from(Run).where(
-                Run.day == r.day, Run.device == r.device, Run.ranked.is_(True)))
-            r.ranked = not first
+            # 그날 그 기기가 '처음 시작한' 판만 순위에 오른다(끝까지 본 뒤 새 판으로 다시 도전해 미래를 알고 오르는 것 방지)
+            first_id = s.scalar(select(Run.id).where(Run.day == r.day, Run.device == r.device, Run.mode == "daily")
+                                .order_by(Run.created_at, Run.id).limit(1))
+            r.ranked = first_id == r.id
         elif r.mode == "daily":
             r.ranked = True
     return fin
@@ -317,7 +321,7 @@ def nickname(rid: str, body: Nick, s: S = Depends(db)):
 def coach_summary(st: dict, fin: dict) -> dict:
     t = fin["title"]
     return {
-        "수익률(%)": round(fin["ret"] * 100, 1), "순위": f"{fin['rank']}/{fin['of']}", "등급": fin["grade"], "칭호": t["name"],
+        "기간(주)": fin["len"], "수익률(%)": round(fin["ret"] * 100, 1), "순위": f"{fin['rank']}/{fin['of']}", "등급": fin["grade"], "칭호": t["name"],
         "라이벌 수익률(%)": {b["name"]: round(b["ret"] * 100, 1) for b in fin["board"] if b["who"] != "me"},
         "거래 횟수": t["stats"]["trades"], "추격 매수 횟수": t["stats"]["fomo"], "패닉셀 횟수": t["stats"]["panic"],
         "평균 현금 비중(%)": round(t["stats"]["cashRatio"] * 100), "최대 종목 비중 평균(%)": round(t["stats"]["concentration"] * 100),
@@ -349,7 +353,10 @@ def coach(rid: str, s: S = Depends(db)):
     t0 = time.perf_counter()
     try:
         resp, chk, usage, _ = ai_mod.coach(summary)
-        ans = {**resp, "source": "ai", "model": usage.model or ai_mod.model_name()}
+        text = " ".join([resp.get("headline", ""), *resp.get("points", []), resp.get("tip", "")])
+        ans = {**resp, "source": "ai", "model": usage.model or ai_mod.model_name(),
+               # 화면에 '검증 통과'를 근거와 함께 보여 준다: 답 속 숫자 몇 개가 모두 내 기록에 있는 값인지, 몇 번째 시도에 통과했는지
+               "verified": {"numbers": len(ai_mod._numbers(text)), "tries": _}}
         s.add(AiLog(run_id=rid, kind="coach", ok=True, checks={k: v for k, v in chk.items() if not k.startswith("_")},
                     answer=str(resp), latency_ms=usage.latency_ms, tokens_in=usage.tokens_in,
                     tokens_out=usage.tokens_out, model=ans["model"]))
@@ -385,7 +392,7 @@ def ask(rid: str, body: AskIn, s: S = Depends(db)):
     p = game.pack.load()
     wmax = st["s"] + st["t"] - 1
     pool = {a["i"]: str(k) for k, a in enumerate(st["assets"])}
-    focus = st["assets"][int(body.k)]["i"] if body.k and body.k.isdigit() and int(body.k) < len(st["assets"]) else None
+    focus = st["assets"][int(body.k)]["i"] if body.k and body.k.isascii() and body.k.isdigit() and int(body.k) < len(st["assets"]) else None
     t0 = time.perf_counter()
     mode = "vector"
     try:
@@ -613,7 +620,7 @@ def meta(s: S = Depends(db)):
     grades = Counter(s.scalars(select(Run.grade).where(Run.done.is_(True))).all())
     titles = Counter(s.scalars(select(Run.title).where(Run.done.is_(True))).all())
     turns = Counter(s.scalars(select(Run.turn)).all())
-    reach = [sum(c for t, c in turns.items() if t >= k) for k in (1, 5, 13, 20, 26)]
+    reach = [sum(c for t, c in turns.items() if t >= k) for k in (1, 3, 6, 9, 12)]
     coach_rows = s.execute(select(AiLog.ok, AiLog.latency_ms).where(AiLog.kind == "coach")).all()
     ask_all = s.execute(select(AiLog.ok, AiLog.latency_ms, AiLog.attempts).where(AiLog.kind == "ask").order_by(AiLog.id.desc())).all()
     ask_rows = ask_all[:50]  # 최근 50번(최적화 전 기록과 섞이지 않게)
@@ -635,7 +642,7 @@ def meta(s: S = Depends(db)):
         **analysis(),
         "plays": {"runs": runs, "done": done, "median": round(statistics.median(rets), 5) if rets else None,
                   "grades": dict(grades), "titles": dict(titles.most_common(8)),
-                  "funnel": [{"turn": k, "n": v} for k, v in zip((1, 5, 13, 20, 26), reach)]},
+                  "funnel": [{"turn": k, "n": v} for k, v in zip((1, 3, 6, 9, 12), reach)]},
         "coach": {"n": len(coach_rows), "ok": sum(1 for o, _ in coach_rows if o),
                   "p50": statistics.median([m for _, m in coach_rows]) if coach_rows else None, "provider": ai_mod.provider() or "off"},
         "ask": {"n": len(ask_all), "recent": len(ask_rows), "ok": sum(1 for o, _, _ in ask_all if o), "retried": sum(1 for _, _, a in ask_rows if a > 1),

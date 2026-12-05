@@ -186,7 +186,7 @@ export default function Play() {
     setRecap(null);
     sfx("whoosh");
     try {
-      const r = await api.turn(run.id, orders, null);
+      const r = await api.turn(run.id, orders, null, v.t);
       land(r, [r.week!], v);
     } catch (e) {
       const ae = e as ApiError;
@@ -325,12 +325,12 @@ export default function Play() {
         {!pro && !v.skip && (
           <p className="hud-note todo" aria-live="polite" data-ux="Coach Mark · Next Step">
             {nOrders > 0
-              ? `👉 주문 ${nOrders}건 담았어요. 이제 아래 ▶ 다음 주를 누르면 결과가 나와요`
+              ? `👉 주문 ${nOrders}건 담았어요. 이제 ▶ 다음 주!`
               : v.pos.length
-                ? "👉 그대로 들고 가려면 ▶ 다음 주. 팔고 싶으면 💼 계좌에서 종목을 눌러요"
+                ? "👉 들고 가려면 ▶ 다음 주 · 팔려면 💼 내 계좌"
                 : v.t === 0
-                  ? `⏪ 1년 전 월요일로 왔어요. ${v.mode === "practice" ? "연습 8주! " : ""}① 종목을 눌러 ② 금액 버튼으로 사고 ③ ▶ 다음 주`
-                  : "👉 ① 종목을 눌러 보고 ② 금액 버튼으로 사고 ③ ▶ 다음 주 (쉬어도 괜찮아요)"}
+                  ? "⏪ 그때 그 월요일! ① 종목 누르기 ② 금액 버튼 ③ ▶ 다음 주"
+                  : "👉 ① 종목 누르기 ② 금액 버튼 ③ ▶ 다음 주 (쉬어도 돼요)"}
           </p>
         )}
         {v.skip && <p className="hud-note">✈️ 이번 주는 거래할 수 없어요. 그대로 다음 주로 넘어가요.</p>}

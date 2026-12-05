@@ -199,7 +199,8 @@ code { font-size: 0.88em; background: var(--surface-2); padding: 1px 6px; border
 .hud-prog { height: 4px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
 .hud-prog i { display: block; height: 100%; background: var(--dawn); }
 .hud-val { flex: 1; display: grid; justify-items: end; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.hud-val b { font-size: 16px; }
+.hud-val b { font-size: 16px; white-space: nowrap; }
+.hud-val { min-width: max-content; }
 .hud-val .delta { font-size: 13px; }
 .hud-note { max-width: var(--maxw); margin: 0 auto; padding: 6px 12px 8px; font-size: 13px; font-weight: 600; color: var(--warn); }
 .mental { display: inline-flex; align-items: center; gap: 6px; }
@@ -1021,3 +1022,9 @@ span.code-chip { display: inline-flex; align-items: center; }
 @media (prefers-color-scheme: dark) { .reveal-hook { background: #3a3010; } }
 .ev-hint { text-align: center; margin: 2px 0 8px; }
 .res-rule { margin-top: -4px; }
+
+/* 결산 검산(접어 둠) */
+.audit { margin: 8px auto 0; max-width: 460px; text-align: left; font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: 12px; padding: 8px 12px; }
+.audit summary { cursor: pointer; font-weight: 700; color: var(--text); min-height: 28px; display: flex; align-items: center; }
+.audit ul { list-style: disc; padding-left: 18px; margin: 6px 0 2px; display: grid; gap: 4px; line-height: 1.5; }
+.audit b { color: var(--text); font-variant-numeric: tabular-nums; }

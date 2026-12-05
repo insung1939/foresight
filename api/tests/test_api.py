@@ -196,6 +196,7 @@ def test_random_strategies_never_break_invariants():
             assert st["cash"] >= -1 and 0 <= st["mental"] <= 100 and len(st["pos"]) <= season.MAX_HOLD
         fin = season.final(st)
         assert abs(fin["curves"]["me"][-1] - 1 - fin["ret"]) < 1e-3
+        assert fin["audit"]["ok"], fin["audit"]  # 검산: 주별 수익률 곱 = 수익률, 현금 + 보유 평가액 = 최종 자산
 
 
 def test_coach_falls_back_without_ai():
@@ -556,3 +557,33 @@ def test_practice_is_simple():
     ks = [str(k) for k in range(1, 6)]
     week = season.play_turn(st, [{"k": k, "q": 1} for k in ks], None)
     assert not any("잦은 매매" in w[0] for w in week["why"])
+
+
+def test_fees_count_in_return_and_audit_matches_money():
+    """수수료는 수익률에 잡힌다: 들어온 돈이 없으면 수익률 = 최종 자산 ÷ 처음 돈 − 1 (예전엔 사고팔기를 반복해도 수익률이 안 깎였다)"""
+    st = season.new_run("free:fees", ["KRX"], "free", "office", nonce="f1")
+    st["eventTurns"] = []  # 사건 없이(들어오고 나가는 돈을 줄여 수수료만 보려고)
+    start, fees_seen = st["deposits"], False
+    while not st["done"]:
+        v = season.view(st)
+        held = next((p for p in v["pos"] if p["k"] == "0"), None)
+        orders = [{"k": "0", "q": -held["qty"]}] if held else [{"k": "0", "q": max(1, int(v["cash"] * 0.9 / v["assets"][0]["price"]))}]
+        v0, dep0 = season.value(st, st["s"] + st["t"] - 1), st["deposits"]
+        week = season.play_turn(st, orders)
+        if st["deposits"] == dep0 + (week.get("salary") or 0) + ((week.get("luck") or {}).get("cash") or 0) and not week["panic"]:
+            # 이번 주 수익률 = (다음 주 자산) ÷ (주문 '전' 자산) − 1 → 수수료만큼 낮아진다
+            assert abs(week["value"] / v0 - 1 - week["r"]) < 1e-4
+            fees_seen = True
+    fin = season.final(st)
+    assert fees_seen and fin["audit"]["ok"]
+    if st["deposits"] == start:  # 들어온 돈이 없던 판이면 돈으로 센 값과 같아야 한다
+        assert abs(fin["value"] / start - 1 - fin["ret"]) < 2e-3
+
+
+def test_turn_rejects_stale_week_and_bad_asset_key():
+    r = client.post("/v1/runs", json={"mode": "practice"}).json()
+    rid = r["id"]
+    assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [], "t": 0}).status_code == 200
+    assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [], "t": 0}).status_code == 409  # 같은 주를 두 번 보내면 거절
+    assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [{"k": "²", "q": 1}]}).status_code == 422
+    assert client.post(f"/v1/runs/{rid}/ask", json={"question": "왜 화제야?", "k": "²"}).status_code != 500

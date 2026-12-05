@@ -1,8 +1,8 @@
 # 타임슬립 개미 (Foresight)
 
-> 그때로 돌아가면 부자 될 수 있을까? 1,000만 원과 폰 하나로, 실제로 있었던 시장의 반년(26주)을 다시 산다.
+> 그때로 돌아가면 부자 될 수 있을까? 1,000만 원과 폰 하나로, 실제로 있었던 시장의 석 달(12주)을 다시 산다.
 
-hindsight(유튜버 언급 뒤 실제 주가를 모은 서비스)의 데이터로 만든 투자 시뮬레이션 게임. 한 턴은 실제 1주다. 월요일 아침 피드(지난주 실제 유튜브 영상 제목·화제성·차트)를 보고 사고판 뒤 [다음 주 ▶]를 누르면, 그 주의 실제 가격으로 결과가 나온다. 종목은 코드네임('반도체 A')으로 가리고, 실제 유튜버 3명(그들이 '오른다'고 한 종목을 따라 산 가상 성적)과 코스피를 라이벌로 26주 동안 겨룬다.
+hindsight(유튜버 언급 뒤 실제 주가를 모은 서비스)의 데이터로 만든 투자 시뮬레이션 게임. 한 턴은 실제 1주다. 월요일 아침 피드(지난주 실제 유튜브 영상 제목·화제성·차트)를 보고 사고판 뒤 [다음 주 ▶]를 누르면, 그 주의 실제 가격으로 결과가 나온다. 종목은 코드네임('반도체 A')으로 가리고, 실제 유튜버 3명(그들이 '오른다'고 한 종목을 따라 산 가상 성적)과 코스피를 라이벌로 12주 동안 겨룬다.
 
 2026-11-21 에 10문제 퀴즈였던 이전 버전을 갈아엎었다. 이유·레퍼런스(킥루·전염병 주식회사·키자니아)·설계는 [`docs/redesign-plan.md`](docs/redesign-plan.md).
 
@@ -50,7 +50,7 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json + rag_docs.
 | `apps/web/public/deck/` | 5주차 발표 자료(← → · F 전체화면 · P 발표자 화면) — 대본 `docs/script.md` |
 | `docs/` | `redesign-plan.md` 1차 기획 · `design-v2.md` 자체 피드백·2·3차 설계 · `ux-log.md` 사용성 개선 기록 · `ai-eval.md` 짓궂은 질문 평가 · `perf.md` 성능 전후·비용·보안 · `script.md` 발표 대본 · `deploy.md` 배포 · `archive/` 이전 버전 문서 |
 
-API 흐름: `POST /v1/runs`(새 판, mode·char) → `POST /event`(사건) → `POST /turn` 또는 `/skip`(빨리 감기) × 26 · `POST /ask`(개미 비서) → `GET /final` · `POST /coach` · `GET /v1/leaderboard` · `GET /v1/meta` · `GET /v1/chars`
+API 흐름: `POST /v1/runs`(새 판, mode·char) → `POST /event`(사건) → `POST /turn` 또는 `/skip`(빨리 감기) × 12(자유 플레이는 12·24) · `POST /ask`(개미 비서) → `GET /final` · `POST /coach` · `GET /v1/leaderboard` · `GET /v1/meta` · `GET /v1/chars`
 
 ## 실행
 
@@ -72,6 +72,6 @@ cd api && ../.venv/bin/uvicorn app.main:app --port 8000 --reload   # Swagger: ht
 cd apps/web && npm run dev                                          # http://localhost:5175
 cd apps/web && npm run dev:lan                                      # 같은 와이파이의 휴대폰에서 http://<이 컴퓨터 IP>:5175
 
-# 테스트 38개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증)
+# 테스트 40개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절)
 cd api && ../.venv/bin/python -m pytest -q
 ```

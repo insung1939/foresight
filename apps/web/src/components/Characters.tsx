@@ -14,7 +14,7 @@ export const CHAR_META: Record<CharId, { name: string; body: string; accent: str
     body: "#c78a00",
     accent: "#2b2b2b",
     cash: 30_000_000,
-    perk: "인생 사건의 돈이 3배(월급·성과급 +100만 → +300만, 수리비 −80만 → −240만) · 큰돈이라 살 때 0.3% 비쌈 · 잃으면 멘탈이 더 깎임",
+    perk: "사건의 돈이 3배 · 살 때 0.3% 비쌈 · 잃으면 멘탈 더 깎임",
     icon: "💰",
     unlock: "한 판 끝내면",
   },

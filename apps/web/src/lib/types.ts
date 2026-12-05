@@ -180,6 +180,8 @@ export interface Final {
   char: string;
   len: number;
   place?: { rank: number; total: number; top: number } | null;
+  /** 검산: 서버가 결산 숫자를 다른 방법으로 다시 계산해 대조한 결과 */
+  audit?: { ok: boolean; profit: number; ret: { shown: number; recalc: number; ok: boolean }; value: { shown: number; recalc: number; ok: boolean } };
   id?: string;
   nickname?: string | null;
   mode?: Mode;
@@ -212,6 +214,8 @@ export interface Coach {
   tip: string;
   source: "ai" | "rule";
   model?: string;
+  /** AI 답이 검증을 통과한 근거: 답 속 숫자 개수(모두 내 기록에 있는 값), 몇 번째 시도에 통과했나 */
+  verified?: { numbers: number; tries: number };
 }
 
 export interface Board {

@@ -96,8 +96,9 @@ export const api = {
   vote: (logId: number, vote: 1 | -1) => call<{ ok: boolean }>(`/v1/ai/${logId}/feedback`, { method: "POST", body: { vote } }),
   run: (id: string) => call<RunOut>(`/v1/runs/${id}`),
   event: (id: string, choice: number) => call<RunOut & { event: { id: string; choice: number; trades: Trade[] } }>(`/v1/runs/${id}/event`, { method: "POST", body: { choice } }),
-  turn: (id: string, orders: { k: string; q: number }[], choice: number | null) =>
-    call<RunOut>(`/v1/runs/${id}/turn`, { method: "POST", body: { orders, choice } }),
+  // t = 화면이 보고 있는 주차. 느린 응답 뒤 다시 눌러도 서버가 같은 주를 두 번 처리하지 않는다(409)
+  turn: (id: string, orders: { k: string; q: number }[], choice: number | null, t?: number) =>
+    call<RunOut>(`/v1/runs/${id}/turn`, { method: "POST", body: { orders, choice, t } }),
   final: (id: string) => call<Final>(`/v1/runs/${id}/final`),
   nickname: (id: string, nickname: string) => call<{ nickname: string }>(`/v1/runs/${id}/nickname`, { method: "POST", body: { nickname } }),
   coach: (id: string) => call<Coach>(`/v1/runs/${id}/coach`, { method: "POST", timeout: 60_000 }),

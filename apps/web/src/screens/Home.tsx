@@ -1,6 +1,6 @@
 // 홈(#/): 내 방(3D) + 한 문장 + 시작. 처음 온 사람은 버튼 하나(연습 시즌)만 보인다(점진적 공개).
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Ant, CHAR_META, type CharId } from "../components/Characters";
 import { Art } from "../components/Art";
 import { Manual } from "../components/Manual";
@@ -8,7 +8,7 @@ import { usePro } from "../lib/mode";
 import { StoryIntro } from "../components/Story";
 import { RoomView } from "../components/Scene";
 import { Delta, Sheet, TopBar, toast } from "../components/ui";
-import { api, useAsync } from "../lib/api";
+import { api, useAsync, type ApiError } from "../lib/api";
 import { todayKst, won } from "../lib/format";
 import { ALL_TITLES, charUnlocked, progress, save, unlocked } from "../lib/progress";
 import { nextFurniture, unlockedFurniture } from "../lib/room";
@@ -25,9 +25,10 @@ export default function Home() {
   const open = unlocked(p);
   const runId = read<string>(KEYS.run);
   const [cont, setCont] = useState<RunOut | null>(null);
+  const sure = useRef(0);
   const [busy, setBusy] = useState<Mode | null>(null);
   const [pick, setPick] = useState<Mode | null>(null);
-  // 자유 플레이 기간: 12주(약 6분) · 24주(약 10분). 고른 값은 기억한다
+  // 자유 플레이 기간: 12주(약 5분) · 24주(약 10분). 고른 값은 기억한다
   const [weeks, setWeeks] = useState<number>(() => (read<number>("ant:weeks") === 24 ? 24 : 12));
   // 처음 온 사람에게는 이야기(오프닝)를 한 번 저절로 보여 주고, 끝에서 게임 방법·첫 출근으로 잇는다
   // (교수님 피드백 '이미지 → 스토리·시나리오', 현장 후기 '게임을 이해하기 어렵다')
@@ -46,10 +47,16 @@ export default function Home() {
     api
       .run(runId)
       .then((r) => (r.view.done ? write(KEYS.run, null) : setCont(r)))
-      .catch(() => write(KEYS.run, null));
+      .catch((e) => (e as ApiError).kind === "notfound" && write(KEYS.run, null)); // 오프라인·서버 깨는 중이면 판을 지우지 않는다(다음에 이어하기)
   }, [runId]);
 
   const start = async (mode: Mode, c: CharId = char) => {
+    // 하던 판이 있으면 한 번 더 눌러야 새 판(실수로 덮어쓰지 않게 — Confirmation Pattern)
+    if (cont && Date.now() - sure.current > 6000) {
+      sure.current = Date.now();
+      toast(`하던 판(${cont.view.t + 1}주차)이 있어요. 새 판을 하려면 한 번 더 눌러 주세요`, { tone: "warn" });
+      return;
+    }
     setBusy(mode);
     sfx("confirm");
     try {
@@ -65,6 +72,7 @@ export default function Home() {
   };
 
   const got = Object.keys(p.titles).length;
+
 
   return (
     <>
@@ -112,7 +120,7 @@ export default function Home() {
               ) : (
                 <>
                   <button className={`btn ${cont ? "ghost" : "primary"} block`} onClick={() => setPick("daily")} disabled={!!busy}>
-                    {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 6분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
+                    {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 5분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
                   </button>
                   <button className="btn ghost block" onClick={() => setPick("free")} disabled={!!busy}>
                     🎲 자유 플레이 · 12주/24주 (무작위 시장)
@@ -239,11 +247,22 @@ export default function Home() {
       />
 
       {/* 내 개미 고르기(킥루의 선수 고르기) */}
-      <Sheet open={!!pick} onClose={() => setPick(null)} title="어떤 개미로 갈까요?" wide>
+      <Sheet
+        open={!!pick}
+        onClose={() => setPick(null)}
+        title="어떤 개미로 갈까요?"
+        wide
+        footer={
+          // 시작 버튼은 늘 화면 아래에 붙어 있다(예전엔 개미 6명을 다 내려야 보였다)
+          <button className="btn primary block" onClick={() => pick && start(pick, char)} disabled={!!busy}>
+            {busy ? "시장을 여는 중…" : `${CHAR_META[char].name}로 ${pick === "free" ? `${weeks}주 ` : ""}시작 ▶`}
+          </button>
+        }
+      >
         {pick === "free" && (
           <div className="len-pick" role="radiogroup" aria-label="시즌 기간" data-ux="Segmented Control">
             {[
-              [12, "12주", "약 6분 · 가볍게"],
+              [12, "12주", "약 5분 · 가볍게"],
               [24, "24주", "약 10분 · 길게 버티기"],
             ].map(([n, label, sub]) => (
               <button
@@ -291,9 +310,6 @@ export default function Home() {
             );
           })}
         </ul>
-        <button className="btn primary block" onClick={() => pick && start(pick, char)} disabled={!!busy}>
-          {busy ? "시장을 여는 중…" : `${CHAR_META[char].name}로 ${pick === "free" ? `${weeks}주 ` : ""}시작 ▶`}
-        </button>
       </Sheet>
 
     </>
@@ -307,7 +323,7 @@ function TitleDex({ owned }: { owned: Record<string, number> }) {
   const cur = ALL_TITLES.find((t) => t.name === sel);
   return (
     <>
-      <ul className="dex" role="listbox" aria-label="칭호">
+      <ul className="dex" aria-label="칭호">
         {ALL_TITLES.map((t) => {
           const has = !!owned[t.name];
           return (
@@ -318,7 +334,7 @@ function TitleDex({ owned }: { owned: Record<string, number> }) {
                 onFocus={() => setSel(t.name)}
                 onClick={() => setSel(sel === t.name ? null : t.name)}
                 aria-label={has ? `${t.name}: ${t.desc}` : `아직 없는 칭호: ${t.hint}`}
-                aria-selected={sel === t.name}
+                aria-pressed={sel === t.name}
               >
                 {has ? t.icon : "❔"}
               </button>

@@ -168,10 +168,25 @@ function Body({ f, id }: { f: Final; id: string }) {
           </span>
         </p>
         <p className="res-line">{gradeLine(f)}</p>
-        <p className="muted small res-rule">등급은 순위로 정해요: 1등 A(+10% 넘으면 S) · 2등 B · 3등 C</p>
+        <p className="muted small res-rule">등급은 순위로 정해요: 1등 A(+10% 넘으면 S) · 2등 B · 3등 C(벌었으면 B)</p>
         <p className="muted small">
-          최종 자산 {won(f.value)} (넣은 돈 {won(f.deposits)})
+          최종 자산 {won(f.value)}
         </p>
+        {f.audit?.ok && (
+          <details className="audit" data-ux="Progressive Disclosure · Trust">
+            <summary>🧮 검산 완료 · 계산이 맞는지 서버가 두 번 셌어요</summary>
+            <ul>
+              <li>
+                번 돈 = 최종 자산 {won(f.value)} − 넣은 돈 {won(f.deposits)} = <b>{f.audit.profit > 0 ? "+" : ""}{won(f.audit.profit)}</b>
+              </li>
+              <li>
+                수익률 {pct(f.ret)} = 주별 수익률 {f.weeks.length}개를 이어 곱한 값 <b>{pct(f.audit.ret.recalc)}</b> ✓
+                {Math.abs(f.audit.profit / f.deposits - f.ret) > 0.003 && " (월급·사건으로 중간에 들어오고 나간 돈은 수익으로 치지 않아요. 늦게 들어온 돈은 덜 굴렸으니, 번 돈 ÷ 넣은 돈과 조금 달라요)"}
+              </li>
+              <li>최종 자산 = 현금 + 가진 종목 × 마지막 주 값을 다시 더해도 <b>{won(f.audit.value.recalc)}</b> ✓</li>
+            </ul>
+          </details>
+        )}
 
         <motion.div className="title-badge" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 1.2 }}>
           <span className="tb-icon" aria-hidden>
@@ -204,7 +219,7 @@ function Body({ f, id }: { f: Final; id: string }) {
         </p>
         {f.place && (
           <p className="res-place">
-            오늘의 시드 <b>{f.place.total.toLocaleString()}명 중 {f.place.rank}등</b> (상위 {Math.max(1, Math.round(f.place.top * 100))}%)
+            오늘의 시드 <b>{f.place.total.toLocaleString()}명 중 {f.place.rank}등</b>{f.place.total >= 10 && ` (상위 ${Math.max(1, Math.round(f.place.top * 100))}%)`}
           </p>
         )}
         <p className="res-foot">🐜 타임슬립 개미 · {window.location.host}</p>
@@ -276,7 +291,7 @@ function Body({ f, id }: { f: Final; id: string }) {
           <p>
             <b>연습 끝! 이제 진짜 시즌이에요.</b>
             <br />
-            <span className="muted small">오늘의 시드 12주 · 국내·미국 주식 · 유튜버 라이벌 3명 · 내 개미를 골라서 시작해요.</span>
+            <span className="muted small">오늘의 시드 12주 · 국내·미국 주식·코인 · 유튜버 라이벌 3명 · 내 개미를 골라서 시작해요.</span>
           </p>
           <button className="btn primary" onClick={() => go("/")}>
             진짜 시즌 시작 ▶
@@ -410,7 +425,13 @@ function Body({ f, id }: { f: Final; id: string }) {
               ))}
             </ul>
             <p className="coach-tip">💡 {coach.tip}</p>
-            <p className="muted small">{coach.source === "ai" ? "내 기록만 보고 쓴 조언이에요(종목 추천 없음)" : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}</p>
+            <p className="muted small">
+              {coach.source === "ai"
+                ? coach.verified
+                  ? `✅ 검증 통과: 답 속 숫자 ${coach.verified.numbers}개가 모두 내 기록에 있는 값 · 종목 추천·전망 없음${coach.verified.tries > 1 ? " (한 번 걸러서 다시 쓴 답)" : ""}`
+                  : "내 기록만 보고 쓴 조언이에요(종목 추천 없음)"
+                : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}
+            </p>
           </>
         )}
       </section>

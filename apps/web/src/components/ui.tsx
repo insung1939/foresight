@@ -125,7 +125,7 @@ export function LineChart({ series, h = 200, base = 1, fmt = (v: number) => pct(
 }
 
 /** 멘탈: 얼굴 + 막대. 30 아래면 경고 */
-export const mood = (m: number) => (m >= 80 ? "😎" : m >= 60 ? "🙂" : m >= 40 ? "😐" : m >= 20 ? "😰" : "😱");
+export const mood = (m: number) => (m >= 80 ? "😎" : m >= 50 ? "🙂" : m >= 30 ? "😰" : "😱") // 서버 멘탈 구간(80·50·30)과 같게;
 export function Mental({ value, compact }: { value: number; compact?: boolean }) {
   return (
     <div className={`mental ${value < 30 ? "low" : ""} ${compact ? "compact" : ""}`} data-ux="Meter · Gauge" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label="멘탈">
@@ -373,6 +373,11 @@ try {
   lensOn = localStorage.getItem(LENS) === "1";
 } catch {
   /* 무시 */
+}
+// 발표 자료 속 화면: 주소에 lens=1 이 있으면 이 탭에서만 켠다(저장하지 않음)
+if (typeof location !== "undefined" && /[?&]lens=1/.test(location.hash + location.search)) {
+  lensOn = true;
+  document.body.classList.add("ux-lens");
 }
 export function setLens(v: boolean) {
   lensOn = v;

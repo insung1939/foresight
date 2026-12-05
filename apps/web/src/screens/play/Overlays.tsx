@@ -308,7 +308,7 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
   const [pro] = usePro(); // 쉬운 모드는 수익 · 멘탈 이유 · 내 종목 · 순위만(산만하지 않게)
   if (!week || !before || !after) return <Modal open={false} label="">{null}</Modal>;
   const byK = Object.fromEntries(before.assets.map((a) => [a.k, a]));
-  const prevValue = before.value + (after.deposits - before.deposits);
+  const prevValue = week.r > -1 ? week.value / (1 + week.r) : before.value; // 이번 주 수익률의 분모(월급·행운은 자산을 기록한 뒤 들어오니 여기에 더하지 않는다)
   const rows = [
     { name: "🐜 나", twr: after.twr, prev: before.twr, me: true, yt: "" },
     ...after.rivals.map((r, i) => ({ name: r.name, twr: r.twr, prev: before.rivals[i].twr, me: false, yt: r.name })),
@@ -794,13 +794,13 @@ export function GoalIntro({ open, v, stars, onClose }: { open: boolean; v: View;
             <span>목표 성공</span>
             <b>⭐+{v.goal.stars}</b>
           </li>
-          {miles.map((m) => (
-            <li key={m.at}>
+          {miles.length > 0 && (
+            <li>
               <span>🎁</span>
-              <span>수익률 +{Math.round(m.at * 100)}% 넘는 순간 상자</span>
-              <b>⭐+{m.stars}</b>
+              <span>수익률 +{miles.map((m) => Math.round(m.at * 100)).join(" · ")}% 넘을 때마다 상자</span>
+              <b>⭐+{miles.reduce((x, m) => x + m.stars, 0)}</b>
             </li>
-          ))}
+          )}
         </ul>
         {nf && (
           <p className="gi-next">
