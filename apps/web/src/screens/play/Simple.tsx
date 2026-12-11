@@ -2,7 +2,7 @@
 // 후기 "뭘 눌러야 할지 모르겠다 · 어렵다" → 처음 보이는 것을 '이번 주 질문 · 내 종목 · 다음 주' 셋으로 줄였다.
 // 지운 기능은 없다: 피드·차트·전략 카드·공매도는 고수 모드(4개 탭)에, 종목 전체·라이벌·미션은 한 번 더 누르면 나온다.
 import { motion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Delta, Money } from "../../components/ui";
 import { views, won } from "../../lib/format";
 import type { Asset, View } from "../../lib/types";
@@ -50,16 +50,29 @@ export function SimpleHud({ v, onHome, onHelp }: { v: View; onHome: () => void; 
 
 type Opt = { label: string; tone: "buy" | "sell" | "ghost"; o?: Order };
 
-/** 이번 주 질문: 가진 종목이 있으면 가장 크게 움직인 것, 없으면 지난주 유튜브 화제 1위를 묻는다 */
+/** 이번 주 질문. 후기 "끝까지 반도체 질문만 나온다" → 한 종목만 계속 묻지 않게 돌린다.
+ *  - 짝수 주: 가진 종목 중 지난주 가장 크게 움직인 것(직전에 물은 종목이면 다음 것)
+ *  - 홀수 주(또는 가진 게 없을 때): 아직 안 가진 유튜브 화제 종목 → 새 종목도 만나 보게 */
 function question(v: View, orders: Order[]): { a: Asset; q: ReactNode; opts: Opt[] } | null {
   const p = preview(v, orders);
   const byK = Object.fromEntries(v.assets.map((a) => [a.k, a]));
   const amt = unitOf(v);
   const qtyFor = (a: Asset) => Math.min(maxBuy(v, p, a), Math.round(amt / (a.price * (1 + v.fees[a.market].buy))));
   const buyOk = (a: Asset | undefined): a is Asset => !!a && !a.locked && canBuy(v, p, a) === null && qtyFor(a) >= 1;
-  const longs = v.pos.filter((x) => !x.short && x.qty > 0 && byK[x.k]);
-  if (longs.length) {
-    const a = longs.map((x) => byK[x.k]).sort((x, y) => Math.abs(y.chg) - Math.abs(x.chg))[0];
+  const longs = v.pos
+    .filter((x) => !x.short && x.qty > 0 && byK[x.k])
+    .map((x) => byK[x.k])
+    .sort((x, y) => Math.abs(y.chg) - Math.abs(x.chg));
+  const heldK = new Set(v.pos.map((x) => x.k));
+  const hots = v.assets.filter((a) => !a.locked && a.k !== v.etf && !heldK.has(a.k)).sort((x, y) => y.hype - x.hype);
+  const room = v.pos.length < v.maxHold;
+  // 화제 종목도 주마다 1위만 고집하지 않는다(화제 상위 3개 중 주차로 돌림)
+  const pool = hots.filter((a) => a.hype > 0).length ? hots.filter((a) => a.hype > 0) : hots;
+  const hot = pool.length ? pool[Math.floor(v.t / 2) % Math.min(3, pool.length)] : undefined;
+  const askNew = !longs.length || (v.t % 2 === 1 && room && buyOk(hot));
+  if (longs.length && !askNew) {
+    // 가진 종목이 여럿이면 2주마다 순서를 돌려 같은 종목만 묻지 않게
+    const a = longs[Math.floor(v.t / 2) % longs.length];
     const held = p.qty[a.k] ?? 0;
     return {
       a,
@@ -75,20 +88,19 @@ function question(v: View, orders: Order[]): { a: Asset; q: ReactNode; opts: Opt
       ],
     };
   }
-  const hot = v.assets.filter((a) => !a.locked && a.k !== v.etf).sort((x, y) => y.hype - x.hype)[0];
-  const etf = byK[v.etf];
   if (!hot) return null;
+  const etf = byK[v.etf];
   return {
     a: hot,
     q: (
       <>
-        지난주 유튜브 화제 1위 <b>{hot.code}</b>, 지난주 <Delta x={hot.chg} />
+        {longs.length ? "새 종목 어때요? " : ""}지난주 유튜브 화제 <b>{hot.code}</b>, 지난주 <Delta x={hot.chg} />
       </>
     ),
     opts: [
       ...(buyOk(hot) ? [{ label: `${hot.code} ${won(amt)} 사기`, tone: "buy" as const, o: { k: hot.k, q: qtyFor(hot) } }] : []),
-      ...(buyOk(etf) ? [{ label: `📊 시장 전체 ${won(amt)} 사기`, tone: "buy" as const, o: { k: etf.k, q: qtyFor(etf) } }] : []),
-      { label: "이번 주는 쉬기", tone: "ghost" },
+      ...(!longs.length && buyOk(etf) ? [{ label: `📊 시장 전체 ${won(amt)} 사기`, tone: "buy" as const, o: { k: etf.k, q: qtyFor(etf) } }] : []),
+      { label: longs.length ? "안 살래요" : "이번 주는 쉬기", tone: "ghost" },
     ],
   };
 }
@@ -103,6 +115,7 @@ export function WeekCard({
   onCancel,
   onReask,
   onOpen,
+  onMore,
 }: {
   v: View;
   orders: Order[];
@@ -112,7 +125,14 @@ export function WeekCard({
   onCancel: (id: string) => void;
   onReask: () => void;
   onOpen: (k: string) => void;
+  onMore: () => void;
 }) {
+  // 후기 "다른 종목 버튼이 맨 밑이라 못 찾는다" → 카드 안, 누를 곳 바로 밑에 둔다
+  const more = (
+    <button className="wc-more" onClick={onMore} data-ux="Progressive Disclosure">
+      🔍 다른 종목 보기 <small>({v.assets.length}개)</small>
+    </button>
+  );
   const byK = Object.fromEntries(v.assets.map((a) => [a.k, a]));
   const qs = question(v, orders);
   if (v.skip) return null;
@@ -142,6 +162,7 @@ export function WeekCard({
         <p className="wc-next">
           👇 <b>다음 주</b>를 누르면 그 주의 진짜 가격으로 사고팔아요
         </p>
+        {more}
       </section>
     );
   }
@@ -156,6 +177,7 @@ export function WeekCard({
             다시 고르기
           </button>
         )}
+        {more}
       </section>
     );
   }
@@ -187,6 +209,7 @@ export function WeekCard({
           </button>
         ))}
       </div>
+      {more}
     </motion.section>
   );
 }
@@ -262,16 +285,21 @@ export function StatusRow({ v, onRivals, onMissions }: { v: View; onRivals: () =
 }
 
 /** 종목 전체: 접어 두고, 열면 한 줄씩(이름 · 지난주 · 유튜브 언급) */
-export function AllStocks({ v, orders, onOpen }: { v: View; orders: Order[]; onOpen: (k: string) => void }) {
-  const [open, setOpen] = useState(false);
+export function AllStocks({ v, orders, open, onClose, onOpen }: { v: View; orders: Order[]; open: boolean; onClose: () => void; onOpen: (k: string) => void }) {
+  if (!open) return null;
   const p = preview(v, orders);
   const list = [...v.assets].sort((a, b) => Number(a.locked) - Number(b.locked) || Number(b.k === v.etf) - Number(a.k === v.etf) || b.hype - a.hype);
   return (
-    <section className="sp-sec" aria-labelledby="all-h">
-      <button id="all-h" className="sp-more" onClick={() => setOpen(!open)} aria-expanded={open} data-ux="Accordion · Progressive Disclosure">
-        {open ? "종목 목록 접기 ↑" : `다른 종목도 볼래요 (${v.assets.length}개) ↓`}
-      </button>
-      {open && (
+    <section className="sp-sec" aria-labelledby="all-h" id="all-stocks">
+      <h2 id="all-h" className="sp-h sp-h-row">
+        <span>
+          전체 종목 <small>{v.assets.length}개</small>
+        </span>
+        <button className="link" onClick={onClose}>
+          접기 ↑
+        </button>
+      </h2>
+      {(
         <>
           <p className="muted small sp-note">가격은 지난주 마지막 날 값 · 이름은 끝나면 공개돼요</p>
           <ul className="sp-list" data-tour="market">

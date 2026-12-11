@@ -430,7 +430,7 @@ export function WeekModal({ week, before, after, mile, onNext }: { week: Week | 
 const STEPS = [
   {
     sel: "[data-tour=hud]",
-    title: "진짜 있었던 주가로 하는 투자 게임이에요",
+    title: "과거로 돌아가, 그때 실제 주가로 투자해요",
     body: "회사 이름은 가려 뒀어요(끝나면 공개). 매주 질문 하나에 답하고 ▶ 다음 주를 누르면, 그 주의 진짜 가격으로 결과가 나와요. 목표는 유튜버 3명과 코스피보다 많이 벌기!",
   },
 ];

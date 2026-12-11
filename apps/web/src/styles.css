@@ -1085,6 +1085,10 @@ span.code-chip { display: inline-flex; align-items: center; }
 .sp-status b { font-size: 15px; }
 .sp-more { width: 100%; padding: 14px; border-radius: 16px; border: 1px dashed var(--line); color: var(--text-2); font-weight: 700; font-size: 15px; }
 .sp-note { margin: 0; }
+.wc-more { width: 100%; padding: 12px; border-radius: 14px; border: 1.5px solid color-mix(in srgb, var(--brand) 40%, var(--line)); background: color-mix(in srgb, var(--brand) 8%, var(--surface)); color: var(--brand); font-weight: 800; font-size: 15px; }
+.wc-more small { font-weight: 600; opacity: .8; }
+.sp-h-row { display: flex; justify-content: space-between; align-items: baseline; }
+#all-stocks { scroll-margin-top: 96px; }
 .sp-goal { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .res-more { margin-top: 4px; }
 .res-more > summary { list-style: none; cursor: pointer; padding: 14px; border-radius: 16px; border: 1px dashed var(--line); text-align: center; font-weight: 700; color: var(--text-2); }

@@ -56,6 +56,12 @@ export default function Play() {
   const [mile, setMile] = useState<ReturnType<typeof claimMiles>>(null);
   const [askSeen, setAskSeen] = useState(-1); // 이번 주 질문에 답한 주(t)
   const [rivalsOpen, setRivalsOpen] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
+  // 다른 종목 보기: 펼치고 목록으로 스크롤(카드 바로 밑에 열린다)
+  const showAll = () => {
+    setAllOpen(true);
+    requestAnimationFrame(() => document.getElementById("all-stocks")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   useEffect(() => {
     if (!id) {
@@ -329,10 +335,10 @@ export default function Play() {
 
       {!pro ? (
         <main className="simple-play">
-          <WeekCard key={v.t} v={v} orders={orders} answered={askSeen === v.t} onOrder={(o) => addOrder(o, false, true)} onAnswer={() => setAskSeen(v.t)} onReask={() => setAskSeen(-1)} onCancel={cancel} onOpen={openSheet} />
+          <WeekCard key={v.t} v={v} orders={orders} answered={askSeen === v.t} onOrder={(o) => addOrder(o, false, true)} onAnswer={() => setAskSeen(v.t)} onReask={() => setAskSeen(-1)} onCancel={cancel} onOpen={openSheet} onMore={showAll} />
+          <AllStocks v={v} orders={orders} open={allOpen} onClose={() => setAllOpen(false)} onOpen={openSheet} />
           <MyStocks v={v} onOpen={openSheet} />
           <StatusRow v={v} onRivals={() => setRivalsOpen(true)} onMissions={() => setMissions(true)} />
-          <AllStocks v={v} orders={orders} onOpen={openSheet} />
         </main>
       ) : (
       <main className={`panels tab-${tab}`}>

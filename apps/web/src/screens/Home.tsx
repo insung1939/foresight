@@ -81,13 +81,13 @@ export default function Home() {
       <main className="page home">
         <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">진짜 있었던 주가로 하는 타임슬립 투자</p>
+            <p className="eyebrow">그때 실제 주가 그대로, 타임슬립 투자</p>
             <h1>
               그때로 돌아가면
               <br />
               <span className="grad">부자 될 수 있을까?</span>
             </h1>
-            <p className="lead">진짜 있었던 시장 12주를 5분에. 유튜버보다 더 벌 수 있을까?</p>
+            <p className="lead">실제 시장의 12주를 5분 만에. 유튜버보다 더 벌 수 있을까?</p>
             {/* 토스: 첫 화면의 큰 버튼은 하나. 처음 온 사람은 '첫 출근'만, 모드·설명은 작은 링크로 */}
             <div className="cta">
               {cont && (
