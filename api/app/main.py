@@ -600,6 +600,9 @@ def analysis() -> dict:
     g_coin = [g for g in ghosts if g["cat"] == "crypto"]
     btc_c = next((a["close"] for a in p["assets"] if a["id"] == "CRYPTO:KRW-BTC"), None)
     btc = round(btc_c[-1] / btc_c[f0] - 1, 4) if btc_c else None
+    spx_i = (p.get("usEtf") or {}).get("SPX")
+    spx_c = p["assets"][spx_i]["close"] if spx_i is not None else None
+    spx = round(spx_c[-1] / spx_c[f0] - 1, 4) if spx_c else None
     hist_stock = Counter(max(-100, min(300, math.floor(g["ret"] * 100 / 25) * 25)) for g in g_stock)
     for b in hist:
         hist_stock.setdefault(b, 0)
@@ -609,7 +612,8 @@ def analysis() -> dict:
         "ghosts": {"kospi": kospi, "n": len(ghosts), "beat": sum(1 for g in ghosts if g["ret"] > kospi),
                    "top": ghosts[:5], "bottom": ghosts[-5:], "hist": sorted(hist.items()),
                    "stock": {"n": len(g_stock), "beat": sum(1 for g in g_stock if g["ret"] > kospi),
-                             "plus": sum(1 for g in g_stock if g["ret"] > 0), "hist": sorted(hist_stock.items())},
+                             "plus": sum(1 for g in g_stock if g["ret"] > 0),
+                             "spx": spx, "beatSpx": sum(1 for g in g_stock if spx is not None and g["ret"] > spx), "hist": sorted(hist_stock.items())},
                    "crypto": {"n": len(g_coin), "plus": sum(1 for g in g_coin if g["ret"] > 0), "btc": btc,
                               "beatBtc": sum(1 for g in g_coin if btc is not None and g["ret"] > btc)}},
         # 데이터 갱신 기록·원천 대조(종목 id 는 빼고 숫자만 — 코드네임 보호)
