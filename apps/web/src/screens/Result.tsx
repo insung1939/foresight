@@ -174,9 +174,6 @@ function Body({ f, id }: { f: Final; id: string }) {
           수익률 <Delta x={f.ret} /> · {f.board.length}명 중 <b>{myRank}등</b>
         </p>
         <p className="res-line">{gradeLine(f)}</p>
-        <p className="muted small res-rule">
-          최종 자산 {won(f.value)} − 넣은 돈 {won(f.deposits)} · 등급은 순위로(1등 A · 2등 B · 3등 C)
-        </p>
         {f.audit?.ok && (
           <details className="audit" data-ux="Progressive Disclosure · Trust">
             <summary>🧮 검산 완료 · 계산이 맞는지 서버가 두 번 셌어요</summary>
@@ -189,6 +186,7 @@ function Body({ f, id }: { f: Final; id: string }) {
                 {Math.abs(f.audit.profit / f.deposits - f.ret) > 0.003 && " (월급·사건으로 중간에 들어오고 나간 돈은 수익으로 치지 않아요. 늦게 들어온 돈은 덜 굴렸으니, 번 돈 ÷ 넣은 돈과 조금 달라요)"}
               </li>
               <li>최종 자산 = 현금 + 가진 종목 × 마지막 주 값을 다시 더해도 <b>{won(f.audit.value.recalc)}</b> ✓</li>
+              <li>등급은 순위로 정해요: 1등 A · 2등 B · 3등 C</li>
             </ul>
           </details>
         )}
@@ -341,9 +339,43 @@ function Body({ f, id }: { f: Final; id: string }) {
           🔁 한 판 더
         </button>
       </div>
-      <Epilogue f={f} />
-
       {!demo && <LuckyBox id={id} onOpen={(n) => setStarsNow((s) => s + n)} />}
+
+      <section className="card coach" aria-labelledby="coach">
+        <h2 id="coach" className="sec-title">
+          <Orca size={30} /> 범고래 박사의 한마디(AI 코치)
+        </h2>
+        {!coach ? (
+          <>
+            <p className="muted small">내 거래 기록만 보고 습관을 세 줄로 돌아봐 줘요. 종목 추천이나 시장 전망은 하지 않아요.</p>
+            <button className="btn ghost block" onClick={askCoach} disabled={coachBusy}>
+              {coachBusy ? "기록을 읽는 중…" : "코치 부르기"}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="coach-head">{coach.headline}</p>
+            <ul className="coach-pts">
+              {coach.points.map((x, i) => (
+                <li key={i}>{x}</li>
+              ))}
+            </ul>
+            <p className="coach-tip">💡 {coach.tip}</p>
+            <p className="muted small">
+              {coach.source === "ai"
+                ? coach.verified
+                  ? `✅ 검증 통과: 답 속 숫자 ${coach.verified.numbers}개가 모두 내 기록에 있는 값 · 종목 추천·전망 없음${coach.verified.tries > 1 ? " (한 번 걸러서 다시 쓴 답)" : ""}`
+                  : "내 기록만 보고 쓴 조언이에요(종목 추천 없음)"
+                : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}
+            </p>
+          </>
+        )}
+      </section>
+
+      {/* 후기 '어렵다·길다': 결산은 핵심(번 돈 → 정체 공개 → 배운 것 → 다음 할 일)만 펼치고 나머지는 접는다 */}
+      <details className="res-more" data-ux="Accordion · Progressive Disclosure">
+        <summary>자세히 보기 · 엔딩 · 별 · 그래프</summary>
+      <Epilogue f={f} />
 
       <section className="card stars" aria-labelledby="ms">
         <h2 id="ms" className="sec-title">
@@ -410,36 +442,7 @@ function Body({ f, id }: { f: Final; id: string }) {
         <p className="muted small">멘탈 최저 {Math.min(...f.mental)} · 거래 {f.title.stats.trades}번 · 추격 매수 {f.title.stats.fomo}번</p>
       </section>
 
-      <section className="card coach" aria-labelledby="coach">
-        <h2 id="coach" className="sec-title">
-          <Orca size={30} /> 범고래 박사의 한마디(AI 코치)
-        </h2>
-        {!coach ? (
-          <>
-            <p className="muted small">내 거래 기록만 보고 습관을 세 줄로 돌아봐 줘요. 종목 추천이나 시장 전망은 하지 않아요.</p>
-            <button className="btn ghost block" onClick={askCoach} disabled={coachBusy}>
-              {coachBusy ? "기록을 읽는 중…" : "코치 부르기"}
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="coach-head">{coach.headline}</p>
-            <ul className="coach-pts">
-              {coach.points.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-            <p className="coach-tip">💡 {coach.tip}</p>
-            <p className="muted small">
-              {coach.source === "ai"
-                ? coach.verified
-                  ? `✅ 검증 통과: 답 속 숫자 ${coach.verified.numbers}개가 모두 내 기록에 있는 값 · 종목 추천·전망 없음${coach.verified.tries > 1 ? " (한 번 걸러서 다시 쓴 답)" : ""}`
-                  : "내 기록만 보고 쓴 조언이에요(종목 추천 없음)"
-                : "AI 연결이 안 돼서 규칙으로 만든 답이에요"}
-            </p>
-          </>
-        )}
-      </section>
+      </details>
 
       <p className="disclaimer">유튜버 성적은 영상 제목 속 &lsquo;오른다&rsquo; 언급을 기계적으로 따라 산 가상 계산이에요. 채널의 실제 운용 성과가 아니에요.</p>
     </>

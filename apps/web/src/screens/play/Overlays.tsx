@@ -199,7 +199,7 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
   const qtyFor = (won_: number) => Math.min(maxBuy(v, p, a), Math.round(won_ / (a.price * (1 + fee))));
   const why = held < 0 ? null : canBuy(v, p, a);
   const unit = v.value >= 20_000_000 ? 1_000_000 : 500_000;
-  const amounts = [unit, unit * 2, unit * 6].filter((x) => x < p.cash * 0.95);
+  const amounts = [unit, unit * 2].filter((x) => x < p.cash * 0.95); // 버튼은 셋: 50만 · 100만 · 전부
   // 서버와 같은 기준: 지난주 언급 상위 2개(3건 이상) 또는 한 주에 15% 넘게 오른 종목 = 따라 사면 '추격 매수'
   const top2 = [...v.assets].filter((x) => x.k !== v.etf).sort((x, y) => y.hype - x.hype).slice(0, 2);
   const chase = a.sector !== "지수" && held >= 0 && ((top2.some((x) => x.k === a.k) && a.hype >= 3) || a.chg >= 0.15);
@@ -250,8 +250,7 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
           )}
         </>
       )}
-      <p className="muted small center">누르면 주문이 담겨요 · <b>▶ 다음 주</b>를 누르면 그 주 가격으로 사고팔아요</p>
-      <p className="muted small center qt-pro">공매도·수량 직접 입력은 홈의 🎓 고수 모드에서</p>
+      <p className="muted small center">누르면 담기고, <b>다음 주</b>에 그 주 가격으로 사고팔아요</p>
     </div>
   );
 }
@@ -343,15 +342,15 @@ export function WeekModal({ week, before, after, mile, onNext }: { week: Week | 
 
         {week.panic && <p className="inline-alert danger">😱 멘탈이 바닥나서 가진 걸 모두 팔아 버렸어요(패닉셀). 멘탈 35로 다시 시작해요.</p>}
 
-        <div className="wk-row">
+        {(pro || week.panic || after.tier.id === "anxious" || after.tier.id === "shaky") && <div className="wk-row">
           <span>멘탈</span>
           <Mental value={week.mental} />
           <span className={week.dm >= 0 ? "up" : "down"}>
             {week.dm >= 0 ? "+" : ""}
             {week.dm}
           </span>
-        </div>
-        {week.why.length > 0 && (
+        </div>}
+        {pro && week.why.length > 0 && (
           <p className="wk-why">
             {week.why.map(([w, d]) => (
               <span key={w} className={d >= 0 ? "up" : "down"}>
@@ -390,7 +389,7 @@ export function WeekModal({ week, before, after, mile, onNext }: { week: Week | 
 
         <div className="wk-rank">
           <p className="sec-title">
-            순위 {myNow}/{rows.length} {myNow < myPrev ? <span className="up">▲{myPrev - myNow}</span> : myNow > myPrev ? <span className="down">▼{myNow - myPrev}</span> : null}
+            순위 {myNow}/{rows.length} {before.t === 0 ? null : myNow < myPrev ? <span className="up">▲{myPrev - myNow}</span> : myNow > myPrev ? <span className="down">▼{myNow - myPrev}</span> : null}
             <small className="muted"> · 시작부터 수익률(월급 빼고)</small>
           </p>
           <ol>

@@ -107,9 +107,6 @@ export default function Home() {
                   <button className={`btn ${cont ? "ghost" : "primary"} block`} onClick={() => setPick("daily")} disabled={!!busy}>
                     {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 5분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
                   </button>
-                  <button className="btn ghost block" onClick={() => setPick("free")} disabled={!!busy}>
-                    🎲 자유 플레이 · 12주/24주 (무작위 시장)
-                  </button>
                   <div className="mode-sw" role="radiogroup" aria-label="게임 난이도" data-ux="Progressive Disclosure · Mode">
                     <button role="radio" aria-checked={!pro} className={!pro ? "on" : ""} onClick={() => setPro(false)}>
                       🙂 쉬운 모드
@@ -128,11 +125,18 @@ export default function Home() {
                 <button className="link" onClick={() => setStory(true)}>
                   🎬 이야기 보기
                 </button>
-                {first && !cont && (
+                {first && !cont ? (
                   <>
                     <span aria-hidden> · </span>
                     <button className="link" onClick={() => setPick("daily")}>
                       연습 건너뛰기
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden> · </span>
+                    <button className="link" onClick={() => setPick("free")} disabled={!!busy} title="12주/24주 · 무작위 시장 · 순위 없음">
+                      🎲 자유 플레이
                     </button>
                   </>
                 )}

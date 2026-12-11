@@ -4,7 +4,7 @@ import { isPro, usePro } from "../lib/mode";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ant, moodOf, type CharId } from "../components/Characters";
-import { ErrorState, Loading, Mental, Money, SoundToggle, clearToasts, toast } from "../components/ui";
+import { ErrorState, Loading, Mental, Money, Sheet, SoundToggle, clearToasts, toast } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import { pct, won } from "../lib/format";
 import { claimMiles, progress } from "../lib/progress";
@@ -14,8 +14,9 @@ import { KEYS, read, write } from "../lib/storage";
 import type { RunOut, View, Week } from "../lib/types";
 import { canBuy, merge, orderVerb, preview, tradeVerb, type Order } from "./play/logic";
 import { RunContext } from "./play/ctx";
-import { AssetSheet, EV_LESSON, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekAsk, WeekModal } from "./play/Overlays";
+import { AssetSheet, EV_LESSON, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekModal } from "./play/Overlays";
 import { Account, Feed, MarketList, Rivals } from "./play/Panels";
+import { AllStocks, MyStocks, SimpleHud, StatusRow, WeekCard } from "./play/Simple";
 
 type Tab = "feed" | "market" | "account" | "rivals";
 const TABS: { id: Tab; icon: string; label: string }[] = [
@@ -54,6 +55,7 @@ export default function Play() {
   const [goalSeen, setGoalSeen] = useState(() => !!(id && read(`ant:goal:${id}`)));
   const [mile, setMile] = useState<ReturnType<typeof claimMiles>>(null);
   const [askSeen, setAskSeen] = useState(-1); // 이번 주 질문에 답한 주(t)
+  const [rivalsOpen, setRivalsOpen] = useState(false);
 
   useEffect(() => {
     if (!id) {
@@ -75,10 +77,7 @@ export default function Play() {
         setRun(r);
         const saved = read<{ id: string; t: number; orders: Order[] }>(KEYS.orders);
         setOrders(saved && saved.id === r.id && saved.t === r.view.t ? saved.orders : []);
-        if (!read(KEYS.tour) && !isDemo()) {
-          setTour(true);
-          setTab("market");
-        }
+        if (!read(KEYS.tour) && !isDemo()) setTour(true);
       })
       .catch((e: ApiError) => alive && setErr(e))
       .finally(() => window.clearTimeout(t));
@@ -119,7 +118,7 @@ export default function Play() {
   const p = v ? preview(v, orders) : null;
 
   const addOrder = useCallback(
-    (o: Order, sure = false) => {
+    (o: Order, sure = false, quiet = false) => {
       if (!v) return;
       if (v.tier.id === "shaky" && !sure && isPro()) {
         setShaky(o);
@@ -130,7 +129,7 @@ export default function Play() {
       const a = v.assets.find((x) => x.k === o.k)!;
       sfx("coin");
       buzz(12);
-      toast(`${a.code} ${Math.abs(o.q).toLocaleString()}주 ${orderVerb(v, o)} 주문을 담았어요`, { action: { label: "되돌리기", run: () => setOrders(prev) } });
+      if (!quiet) toast(`${a.code} ${Math.abs(o.q).toLocaleString()}주 ${orderVerb(v, o)} 주문을 담았어요`, { action: { label: "되돌리기", run: () => setOrders(prev) } });
     },
     [orders, v],
   );
@@ -234,14 +233,14 @@ export default function Play() {
       if (e.key !== "n" && e.key !== "N") return;
       const t = e.target as HTMLElement | null;
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, [contenteditable]")) return;
-      if (sheet || recap || big || tour || manual || document.querySelector('[aria-modal="true"]')) return;
+      if (sheet || recap || big || tour || manual || rivalsOpen || missions || document.querySelector('[aria-modal="true"]')) return;
       if (v?.pending || v?.luckPick) return;
       e.preventDefault();
       void nextRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet, recap, big, tour, manual, v?.pending, v?.luckPick]);
+  }, [sheet, recap, big, tour, manual, rivalsOpen, missions, v?.pending, v?.luckPick]);
 
   if (err)
     return (
@@ -262,12 +261,15 @@ export default function Play() {
   const mDone = v.missions.filter((m) => m.state === "done").length;
   const canSkip = !nOrders && !v.pending && left > 1;
   const hot = [...v.assets].filter((a) => !a.locked && a.k !== v.etf).sort((a, b) => b.hype - a.hype)[0];
-  const showAsk = askSeen !== v.t && !nOrders && !v.pending && !v.skip && !v.luckPick && !tour && !big && !recap;
+  const cancel = (id: string) => setOrders(orders.filter((o) => o.k + (o.s ? ":s" : "") !== id));
   const showTempt = pro && v.tier.id === "anxious" && temptSeen !== v.t && !v.pending && !big && !tour && !v.luckPick && !!hot;
 
   return (
     <RunContext.Provider value={{ setRules }}>
     <div className="play">
+      {!pro ? (
+        <SimpleHud v={v} onHome={() => go("/")} onHelp={() => setManual(true)} />
+      ) : (
       <header className="hud" data-tour="hud">
         <div className="hud-in">
           <button className="icon-btn" onClick={() => go("/")} aria-label="홈으로(진행은 저장돼요)">
@@ -318,25 +320,21 @@ export default function Play() {
           </button>
           {v.goal && v.rivals[v.goal.i] && <GoalBar v={v} />}
         </div>
-        {pro && v.mode === "practice" && v.t === 0 && <p className="hud-note info">🐜 연습 시즌: 8주 · 국내 6종목. 마음 편히 사고팔아 보세요!</p>}
-        {!pro && !v.skip && !showAsk && (
-          <p className="hud-note todo" aria-live="polite" data-ux="Coach Mark · Next Step">
-            {nOrders > 0
-              ? `👉 주문 ${nOrders}건 담았어요. 이제 ▶ 다음 주!`
-              : v.pos.length
-                ? "👉 들고 가려면 ▶ 다음 주 · 팔려면 💼 내 계좌"
-                : v.t === 0
-                  ? "⏪ 그때 그 월요일! ① 종목 누르기 ② 금액 버튼 ③ ▶ 다음 주"
-                  : "👉 ① 종목 누르기 ② 금액 버튼 ③ ▶ 다음 주 (쉬어도 돼요)"}
-          </p>
-        )}
+        {v.mode === "practice" && v.t === 0 && <p className="hud-note info">🐜 연습 시즌: 8주 · 국내 6종목. 마음 편히 사고팔아 보세요!</p>}
         {v.skip && <p className="hud-note">✈️ 이번 주는 거래할 수 없어요. 그대로 다음 주로 넘어가요.</p>}
-        {pro && v.tier.id === "calm" && !v.skip && <p className="hud-note info">😎 침착 보너스: 이번 주 수수료 0원</p>}
-        {pro && v.tier.id === "shaky" && <p className="hud-note">😰 멘탈 흔들림: 수수료 1.5배 · 한 주 쉬면 회복돼요</p>}
+        {v.tier.id === "calm" && !v.skip && <p className="hud-note info">😎 침착 보너스: 이번 주 수수료 0원</p>}
+        {v.tier.id === "shaky" && <p className="hud-note">😰 멘탈 흔들림: 수수료 1.5배 · 한 주 쉬면 회복돼요</p>}
       </header>
+      )}
 
-      {showAsk && <WeekAsk key={v.t} v={v} orders={orders} onOrder={addOrder} onDone={() => setAskSeen(v.t)} />}
-
+      {!pro ? (
+        <main className="simple-play">
+          <WeekCard key={v.t} v={v} orders={orders} answered={askSeen === v.t} onOrder={(o) => addOrder(o, false, true)} onAnswer={() => setAskSeen(v.t)} onReask={() => setAskSeen(-1)} onCancel={cancel} onOpen={openSheet} />
+          <MyStocks v={v} onOpen={openSheet} />
+          <StatusRow v={v} onRivals={() => setRivalsOpen(true)} onMissions={() => setMissions(true)} />
+          <AllStocks v={v} orders={orders} onOpen={openSheet} />
+        </main>
+      ) : (
       <main className={`panels tab-${tab}`}>
         <section className="panel p-feed" aria-label="피드">
           <h2 className="panel-h">📱 월요일 아침 피드</h2>
@@ -348,13 +346,14 @@ export default function Play() {
         </section>
         <section className="panel p-account" aria-label="내 계좌">
           <h2 className="panel-h">💼 내 계좌</h2>
-          <Account v={v} orders={orders} onOpen={openSheet} onCancel={(id) => setOrders(orders.filter((o) => o.k + (o.s ? ":s" : "") !== id))} onOrder={addOrder} />
+          <Account v={v} orders={orders} onOpen={openSheet} onCancel={cancel} onOrder={addOrder} />
         </section>
         <section className="panel p-rivals" aria-label="라이벌">
           <h2 className="panel-h">🏁 라이벌</h2>
           <Rivals v={v} />
         </section>
       </main>
+      )}
 
       <AnimatePresence>{recap && <Recap key={recap.after.t} {...recap} onClose={() => setRecap(null)} />}</AnimatePresence>
       <AnimatePresence>
@@ -373,13 +372,14 @@ export default function Play() {
             <span className="nb-main">{busy === "next" ? "시장이 움직이는 중…" : left === 1 ? "마지막 주 마감 🏁" : "다음 주 ▶"}</span>
             <span className="nb-sub">{nOrders ? `담은 주문 ${nOrders}건 사고팔기` : v.pos.length ? "그대로 들고 가기" : noCash ? "현금으로 버티기" : "아무것도 안 사고 넘기기"}</span>
           </button>
-          {v.mode !== "practice" && (
+          {pro && v.mode !== "practice" && (
           <button className={`ff-btn ${canSkip ? "" : "soft"}`} onClick={skip} disabled={!!busy} aria-label="주문 없이 4주 빨리 감기" title={nOrders ? "담아 둔 주문이 있으면 빨리 감을 수 없어요" : "4주 그대로 들고 가기"} data-ux="Shortcut · Fast-forward">
             {busy === "skip" ? "⏩…" : "▶▶"}
             <small>4주</small>
           </button>
           )}
         </div>
+        {pro && (
         <nav className="tabbar" aria-label="플레이 화면" data-ux="Tab Bar">
           {TABS.map((t) => (
             <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => (setTab(t.id), window.scrollTo({ top: 0 }))}>
@@ -389,6 +389,7 @@ export default function Play() {
             </button>
           ))}
         </nav>
+        )}
       </div>
 
       <AssetSheet v={v} a={asset} orders={orders} runId={run.id} onClose={() => openSheet(null)} onOrder={addOrder} onAsked={(left) => setRun({ ...run, view: { ...v, asksLeft: left } })} />
@@ -434,6 +435,14 @@ export default function Play() {
       />
       <MileBox got={!big && !recap ? mile : null} onClose={() => setMile(null)} />
       <MissionsSheet open={missions} onClose={() => setMissions(false)} v={v} />
+      <Sheet open={rivalsOpen} onClose={() => setRivalsOpen(false)} title="🏁 라이벌">
+        {v.goal && v.rivals[v.goal.i] && (
+          <p className="sp-goal">
+            🎯 이번 시즌 목표: <b>{v.rivals[v.goal.i].name}</b>보다 많이 벌기
+          </p>
+        )}
+        <Rivals v={v} />
+      </Sheet>
       {tour && (
         <Tour
           i={tourStep}
