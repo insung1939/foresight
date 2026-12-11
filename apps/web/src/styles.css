@@ -1028,3 +1028,17 @@ span.code-chip { display: inline-flex; align-items: center; }
 .audit summary { cursor: pointer; font-weight: 700; color: var(--text); min-height: 28px; display: flex; align-items: center; }
 .audit ul { list-style: disc; padding-left: 18px; margin: 6px 0 2px; display: grid; gap: 4px; line-height: 1.5; }
 .audit b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ── 이번 주 질문(한 화면에 질문 하나) ── */
+.week-ask { max-width: var(--maxw); margin: 12px auto 0; padding: 14px 16px; background: var(--surface); border: 2px solid color-mix(in srgb, var(--brand) 45%, var(--line)); border-radius: 18px; box-shadow: 0 6px 20px color-mix(in srgb, var(--brand) 12%, transparent); }
+@media (max-width: 760px) { .week-ask { margin: 10px 12px 0; } }
+.wa-q { margin: 0 0 10px; font-size: 17px; font-weight: 700; line-height: 1.45; color: var(--text); }
+.wa-tag { display: inline-block; margin-right: 4px; padding: 2px 8px; border-radius: 99px; background: var(--brand); color: #fff; font-size: 12px; vertical-align: 2px; }
+.wa-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.wa-btns .wa-skip { color: var(--text-2); }
+.wa-more { margin: 8px 0 0; text-align: center; }
+/* 주간 결과 카드: 상자 보상을 같은 카드 안에 */
+.wk-mile { margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 14%, var(--surface)); font-size: 14px; font-weight: 600; text-align: center; }
+.home-links { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.res-sub { margin: 2px 0 4px; font-size: 15px; color: var(--text-2); }
+.team-present { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

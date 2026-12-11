@@ -19,6 +19,9 @@ export const won = (x: number) => {
   return `${sign}${Math.abs(man).toLocaleString("ko-KR")}만 원`;
 };
 
+/** 번 돈·잃은 돈: +78만 원 / −12만 원 / 0만 원 (화면의 큰 숫자는 이것 하나 — 수익률은 순위 비교에만) */
+export const signedWon = (x: number) => (Math.round(x / 10_000) > 0 ? `+${won(x)}` : won(x));
+
 export const views = (n: number) =>
   n >= 10_000 ? `${(n / 10_000).toFixed(n >= 100_000 ? 0 : 1)}만회` : `${n.toLocaleString("ko-KR")}회`;
 

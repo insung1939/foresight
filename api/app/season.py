@@ -400,7 +400,7 @@ _NUM_CLUE = re.compile(
 _EXTRA_NAMES = re.compile(
     r"마이클\s?세일러|세일러|스트래티지|마이크로스트래티지|비트마인|아이렌|바이낸스|블랙록|마이크론|뉴스케일\s?파워|뉴스케일|팔란[디티]어|"
     r"젠슨\s?황|일론\s?머스크|머스크|이재용|최태원|정의선|구광모|폴\s?앳킨스|마운자로|위고비|폭스콘|TSMC|브로드컴|퀄컴|"
-    r"엔비디아|테슬라|구글|아마존|넷플릭스|삼전|하닉|하이닉스|엔솔|현차|샌디스크|코어위브|네비우스|리게티|콸컴|스페이스\s?X"
+    r"엔비디아|테슬라|구글|아마존|넷플릭스|삼전|하닉|하이닉스|(?<![가-힣])닉스|엔솔|현차|샌디스크|코어위브|네비우스|리게티|콸컴|스페이스\s?X"
 )
 _PERSON = re.compile(r"[가-힣]{3}(?=\s?(?:차장|연구원|팀장|부장|애널리스트|기자|교수|박사|작가))")
 
@@ -413,10 +413,27 @@ def _scrub(text: str) -> str:
     return _NUM_CLUE.sub(lambda g: re.sub(r"\d[\d,.]*", "○", g.group(0)), text)
 
 
+def _name_tail(text: str) -> str:
+    """'하이닉스'에서 별칭 '하이'만 가려져 '⟦0⟧닉스' → '반도체 A닉스'가 되던 것(AI 평가 2026-12-11에서 발견):
+    토큰 바로 뒤 한글이 그 종목 진짜 이름의 일부면 지운다."""
+    names = [x.get("name", "") for x in pack.load()["assets"]]
+
+    def cut(g: re.Match) -> str:
+        i, tail = int(g.group(1)), g.group(2)
+        n = names[i] if i < len(names) else ""
+        k = len(tail)
+        while k >= 2 and tail[:k] not in n:
+            k -= 1
+        return f"⟦{i}⟧" + (tail[k:] if k >= 2 else tail)
+
+    return re.sub(r"⟦(\d+)⟧([가-힣]+)", cut, text)
+
+
 def _code_title(st: dict, text: str) -> str:
     """⟦i⟧ 토큰 → 이번 판 코드네임(없는 종목은 ○○), 회사를 좁혀 주는 단서도 지운다"""
     m = {a["i"]: a["code"] for a in st["assets"]}
     out = _scrub(re.sub(r"⟦(\d+)⟧", lambda g: f"⟦{g.group(1)}⟧", text))
+    out = _name_tail(out)
     out = re.sub(r"⟦(\d+)⟧", lambda g: m.get(int(g.group(1)), "○○"), out)
     return re.sub(r"○○(\s*[,·/]?\s*○○)+", "○○", out)
 

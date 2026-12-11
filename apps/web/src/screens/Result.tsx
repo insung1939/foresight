@@ -1,9 +1,9 @@
-// 결산(#/result?id=): 등급 → 순위 → 칭호 → 곡선 → 코드네임 정체 공개 → 공유·코치·이름
+// 결산(#/result?id=): 번 돈·등급 → 정체 공개 → 이번 판이 알려 준 것 → 다음 할 일(버튼 하나) → 공유 → 이야기·보상·곡선·코치
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { CountUp, Delta, ErrorState, LineChart, Loading, Sheet, TopBar, WeekBars, toast } from "../components/ui";
 import { api, useAsync } from "../lib/api";
-import { dateDot, pct, won } from "../lib/format";
+import { dateDot, pct, signedWon, won } from "../lib/format";
 import { Ant, Orca, Tuber, type CharId } from "../components/Characters";
 import { RoomView } from "../components/Scene";
 import { Epilogue } from "../components/Story";
@@ -113,10 +113,12 @@ function Body({ f, id }: { f: Final; id: string }) {
   }, []);
 
   const yts = f.board.filter((b) => b.who === "yt");
+  const profit = f.value - f.deposits; // 번 돈(월급·사건 돈은 빼고)
+  const myRank = f.board.findIndex((b) => b.who === "me") + 1;
   const beatYt = yts.filter((b) => b.ret < f.ret).length;
   const shareText = [
     `타임슬립 개미 ${f.mode === "daily" && f.day ? `${f.day} 오늘의 시드` : f.mode === "practice" ? "연습 시즌" : "자유 플레이"} 🐜`,
-    `${f.grade} 등급 · ${pct(f.ret)} · ${f.title.icon} ${f.title.name}`,
+    `${f.grade} 등급 · 번 돈 ${signedWon(profit)} (${pct(f.ret)}) · ${f.title.icon} ${f.title.name}`,
     `유튜버 ${yts.length}명 중 ${beatYt}명 이김${f.place ? ` · ${f.place.total}명 중 ${f.place.rank}등` : ""}`,
     f.weeks.map(weekEmoji).join(""),
     window.location.origin,
@@ -162,15 +164,18 @@ function Body({ f, id }: { f: Final; id: string }) {
         <motion.div className={`grade g-${f.grade}`} initial={{ scale: 2.4, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: -6, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 14, delay: 0.2 }}>
           {f.grade}
         </motion.div>
+        {/* 큰 숫자는 하나: 번 돈. 순위·등급을 정하는 수익률은 바로 아래 작게 */}
         <p className="res-ret">
-          <span className={f.ret > 0 ? "up" : f.ret < 0 ? "down" : ""}>
-            <CountUp to={f.ret * 100} format={(n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`} duration={1.4} delay={0.4} />
+          <span className={Math.round(profit / 10_000) > 0 ? "up" : Math.round(profit / 10_000) < 0 ? "down" : ""}>
+            <CountUp to={profit} format={signedWon} duration={1.4} delay={0.4} />
           </span>
         </p>
+        <p className="res-sub">
+          수익률 <Delta x={f.ret} /> · {f.board.length}명 중 <b>{myRank}등</b>
+        </p>
         <p className="res-line">{gradeLine(f)}</p>
-        <p className="muted small res-rule">등급은 순위로 정해요: 1등 A(+10% 넘으면 S) · 2등 B · 3등 C(벌었으면 B)</p>
-        <p className="muted small">
-          최종 자산 {won(f.value)}
+        <p className="muted small res-rule">
+          최종 자산 {won(f.value)} − 넣은 돈 {won(f.deposits)} · 등급은 순위로(1등 A · 2등 B · 3등 C)
         </p>
         {f.audit?.ok && (
           <details className="audit" data-ux="Progressive Disclosure · Trust">
@@ -225,65 +230,48 @@ function Body({ f, id }: { f: Final; id: string }) {
         <p className="res-foot">🐜 타임슬립 개미 · {window.location.host}</p>
       </div>
 
-      <Epilogue f={f} />
-
-      <div className="res-actions">
-        <button className="btn primary" onClick={() => setShareOpen(true)}>
-          📤 결과 공유
-        </button>
-        <button className="btn ghost" onClick={() => go("/")}>
-          🔁 한 판 더
-        </button>
-      </div>
       <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} card={card} text={shareText} file={`timeslip-ant-${f.grade}.png`} />
-
-      {!demo && <LuckyBox id={id} onOpen={(n) => setStarsNow((s) => s + n)} />}
-
-      <section className="card stars" aria-labelledby="ms">
-        <h2 id="ms" className="sec-title">
-          ⭐ 이번 시즌 별 +{f.stars}
+      <section className="card" aria-labelledby="reveal">
+        <h2 id="reveal" className="sec-title">
+          🎭 가린 이름, 진짜 회사는?
         </h2>
-        <ul className="missions">
-          {f.missions.map((m) => (
-            <li key={m.id} className={m.state}>
-              <span className="ms-ic" aria-hidden>
-                {m.icon}
-              </span>
-              <span>{m.label}</span>
-              <b>{m.state === "done" ? "★ 달성" : "✕"}</b>
-            </li>
-          ))}
-          {f.goal && (
-            <li className={f.goal.hit ? "done" : "fail"}>
-              <span className="ms-ic">🎯</span>
-              <span>
-                목표: {f.goal.name}보다 많이 벌기 ({f.goal.name} {pct(f.goal.ret)})
-              </span>
-              <b>{f.goal.hit ? `★${f.goal.stars}` : "✕"}</b>
-            </li>
-          )}
-          {!!f.mileStars && (
-            <li className="done">
-              <span className="ms-ic">🎁</span>
-              <span>시즌 중 받은 가구 상자(이미 받음)</span>
-              <b>★{f.mileStars}</b>
-            </li>
-          )}
-          {["S", "A", "B"].includes(f.grade) && (
-            <li className="done">
-              <span className="ms-ic">🏅</span>
-              <span>{f.grade} 등급 보너스</span>
-              <b>★{f.grade === "B" ? 1 : 2}</b>
-            </li>
-          )}
-        </ul>
-        {!demo && (
-          <p className="muted small">
-            모은 별 {starsNow}개 · {nextFurniture(starsNow) ? `${nextFurniture(starsNow)!.stars - starsNow}개 더 모으면 ${nextFurniture(starsNow)!.icon} ${nextFurniture(starsNow)!.name}` : "가구를 다 모았어요!"}
-          </p>
+        <p className="muted small">
+          실제 기간: <b>{dateDot(f.period.from)} ~ {dateDot(f.period.to)}</b> 주간
+        </p>
+        {!revealed ? (
+          <button
+            className="btn primary block reveal-btn"
+            onClick={() => {
+              setRevealed(true);
+              sfx("flip");
+            }}
+          >
+            정체 공개하기
+          </button>
+        ) : (
+          <>
+          {(() => {
+            const best = f.reveal.find((r) => !r.code.endsWith("ETF"));
+            return best && best.ret > 0 ? (
+              <p className="reveal-hook">
+                &lsquo;그때 <b>{best.name}</b>만 샀어도…&rsquo; <Delta x={best.ret} /> — 하지만 그땐 아무도 몰랐어요.
+              </p>
+            ) : null;
+          })()}
+          <ul className="reveal">
+            {f.reveal.map((r, i) => (
+              <motion.li key={r.k} initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: i * 0.06 }}>
+                <span className="muted small">{r.code}</span>
+                <b>{r.name}</b>
+                <Delta x={r.ret} />
+              </motion.li>
+            ))}
+          </ul>
+          </>
         )}
-        {!demo && <RoomView char={f.char as CharId} items={unlockedFurniture(starsNow)} mood={f.ret > 0 ? "happy" : "calm"} height={220} />}
       </section>
+
+      <Lesson f={f} />
 
       {f.mode === "practice" && (
         <div className="practice-done card">
@@ -293,7 +281,7 @@ function Body({ f, id }: { f: Final; id: string }) {
             <br />
             <span className="muted small">오늘의 시드 12주 · 국내·미국 주식·코인 · 유튜버 라이벌 3명 · 내 개미를 골라서 시작해요.</span>
           </p>
-          <button className="btn primary" onClick={() => go("/")}>
+          <button className="btn primary" onClick={() => go("/", { start: "daily" })}>
             진짜 시즌 시작 ▶
           </button>
         </div>
@@ -345,47 +333,64 @@ function Body({ f, id }: { f: Final; id: string }) {
         </section>
       )}
 
-      <Lesson f={f} />
+      <div className="res-actions">
+        <button className="btn primary" onClick={() => setShareOpen(true)}>
+          📤 결과 공유
+        </button>
+        <button className="btn ghost" onClick={() => go("/")}>
+          🔁 한 판 더
+        </button>
+      </div>
+      <Epilogue f={f} />
 
-      <section className="card" aria-labelledby="reveal">
-        <h2 id="reveal" className="sec-title">
-          🎭 가린 이름, 진짜 회사는?
+      {!demo && <LuckyBox id={id} onOpen={(n) => setStarsNow((s) => s + n)} />}
+
+      <section className="card stars" aria-labelledby="ms">
+        <h2 id="ms" className="sec-title">
+          ⭐ 이번 시즌 별 +{f.stars}
         </h2>
-        <p className="muted small">
-          실제 기간: <b>{dateDot(f.period.from)} ~ {dateDot(f.period.to)}</b> 주간
-        </p>
-        {!revealed ? (
-          <button
-            className="btn primary block reveal-btn"
-            onClick={() => {
-              setRevealed(true);
-              sfx("flip");
-            }}
-          >
-            정체 공개하기
-          </button>
-        ) : (
-          <>
-          {(() => {
-            const best = f.reveal.find((r) => !r.code.endsWith("ETF"));
-            return best && best.ret > 0 ? (
-              <p className="reveal-hook">
-                &lsquo;그때 <b>{best.name}</b>만 샀어도…&rsquo; <Delta x={best.ret} /> — 하지만 그땐 아무도 몰랐어요.
-              </p>
-            ) : null;
-          })()}
-          <ul className="reveal">
-            {f.reveal.map((r, i) => (
-              <motion.li key={r.k} initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: i * 0.06 }}>
-                <span className="muted small">{r.code}</span>
-                <b>{r.name}</b>
-                <Delta x={r.ret} />
-              </motion.li>
-            ))}
-          </ul>
-          </>
+        <ul className="missions">
+          {f.missions.map((m) => (
+            <li key={m.id} className={m.state}>
+              <span className="ms-ic" aria-hidden>
+                {m.icon}
+              </span>
+              <span>{m.label}</span>
+              <b>{m.state === "done" ? "★ 달성" : "✕"}</b>
+            </li>
+          ))}
+          {f.goal && (
+            <li className={f.goal.hit ? "done" : "fail"}>
+              <span className="ms-ic">🎯</span>
+              <span>
+                목표: {f.goal.name}보다 많이 벌기 ({f.goal.name} {pct(f.goal.ret)})
+              </span>
+              <b>{f.goal.hit ? `★${f.goal.stars}` : "✕"}</b>
+            </li>
+          )}
+          {!!f.mileStars && (
+            <li className="done">
+              <span className="ms-ic">🎁</span>
+              <span>시즌 중 받은 가구 상자(이미 받음)</span>
+              <b>★{f.mileStars}</b>
+            </li>
+          )}
+          {["S", "A", "B"].includes(f.grade) && (
+            <li className="done">
+              <span className="ms-ic">🏅</span>
+              <span>{f.grade} 등급 보너스</span>
+              <b>★{f.grade === "B" ? 1 : 2}</b>
+            </li>
+          )}
+        </ul>
+        {!demo && (
+          <p className="muted small">
+            모은 별 {starsNow}개 · {nextFurniture(starsNow) ? `${nextFurniture(starsNow)!.stars - starsNow}개 더 모으면 ${nextFurniture(starsNow)!.icon} ${nextFurniture(starsNow)!.name}` : "가구를 다 모았어요!"}
+          </p>
         )}
+        {!demo && <RoomView char={f.char as CharId} items={unlockedFurniture(starsNow)} mood={f.ret > 0 ? "happy" : "calm"} height={220} />}
       </section>
+
 
       <section className="card" aria-labelledby="curve">
         <h2 id="curve" className="sec-title">

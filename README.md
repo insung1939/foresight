@@ -72,6 +72,6 @@ cd api && ../.venv/bin/uvicorn app.main:app --port 8000 --reload   # Swagger: ht
 cd apps/web && npm run dev                                          # http://localhost:5175
 cd apps/web && npm run dev:lan                                      # 같은 와이파이의 휴대폰에서 http://<이 컴퓨터 IP>:5175
 
-# 테스트 40개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절)
+# 테스트 41개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절, 코드네임 뒤 이름 꼬리 지우기)
 cd api && ../.venv/bin/python -m pytest -q
 ```

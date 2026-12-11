@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Tuber, rivalLine } from "../../components/Characters";
 import { useRunCtx } from "./ctx";
 import { PlazaView } from "../../components/Scene";
-import { Delta, Donut, LineChart, Spark } from "../../components/ui";
+import { Delta, Donut, LineChart, Money, Spark } from "../../components/ui";
 import { pct, views, won } from "../../lib/format";
 import type { Asset, Market, View } from "../../lib/types";
 import { sectorOf } from "../../lib/sectors";
@@ -142,7 +142,7 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
             </span>
             <span className="ar-name">
               <b>
-                {etf.code} {p.qty[etf.k] ? <span className="tag held">{p.qty[etf.k].toLocaleString()}주</span> : null}
+                {etf.code} {p.qty[etf.k] ? <span className="tag held">{p.qty[etf.k].toLocaleString()}주 보유</span> : null}
               </b>
               <span className="ar-sub">{ETF_SUB[etf.code] ?? "고르기 어려우면 한국 대표 회사들을 한 번에"}</span>
             </span>
@@ -167,7 +167,7 @@ export function MarketList({ v, orders, onOpen }: { v: View; orders: Order[]; on
                       {sectorOf(a.sector).icon} {sectorOf(a.sector).short}
                     </span>
                     {MARKET_KO[a.market]}
-                    {held ? <span className={`tag ${held < 0 ? "short" : "held"}`}>{held < 0 ? `🐻 공매도 ${(-held).toLocaleString()}주` : `${held.toLocaleString()}주`}</span> : null}
+                    {held ? <span className={`tag ${held < 0 ? "short" : "held"}`}>{held < 0 ? `🐻 공매도 ${(-held).toLocaleString()}주` : `${held.toLocaleString()}주 보유`}</span> : null}
                     {pend && <span className={`tag ${pend.s ? "short" : pend.q > 0 ? "buy" : "sell"}`}>{orderVerb(v, pend)} 예정</span>}
                   </span>
                 </span>
@@ -202,7 +202,7 @@ export function Account({ v, orders, onOpen, onCancel, onOrder }: { v: View; ord
         <p className="eyebrow">총자산</p>
         <p className="acct-total">{won(v.value)}</p>
         <p>
-          누적 수익률 <Delta x={v.twr - 1} /> <span className="muted small">· 넣은 돈 {won(v.deposits)}</span>
+          번 돈 <Money x={v.value - v.deposits} /> <span className="muted small">· 넣은 돈 {won(v.deposits)} · 수익률 {pct(v.twr - 1)}</span>
         </p>
         <Donut
           parts={[...v.pos.filter((x) => x.qty > 0).map((x) => ({ label: byK[x.k]?.code ?? x.k, value: x.value })), { label: "현금", value: Math.max(0, v.cash), cash: true }]}

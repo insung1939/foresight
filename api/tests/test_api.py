@@ -587,3 +587,15 @@ def test_turn_rejects_stale_week_and_bad_asset_key():
     assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [], "t": 0}).status_code == 409  # 같은 주를 두 번 보내면 거절
     assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [{"k": "²", "q": 1}]}).status_code == 422
     assert client.post(f"/v1/runs/{rid}/ask", json={"question": "왜 화제야?", "k": "²"}).status_code != 500
+
+
+def test_code_title_drops_real_name_tail():
+    """별칭만 가려져 남은 이름 꼬리('⟦0⟧닉스')가 코드네임 뒤에 붙지 않는다"""
+    p = season.pack.load()
+    n = p["assets"][0]["name"]
+    st = {"assets": [{"i": 0, "code": "반도체 A"}]}
+    tail = n[-2:]
+    out = season._code_title(st, f"⟦0⟧{tail} 상한가 이후")
+    assert out.startswith("반도체 A") and tail not in out
+    assert season._code_title(st, "⟦0⟧ 사느니 이 주식") == "반도체 A 사느니 이 주식"
+    assert "닉스" not in season._code_title(st, "닉스전자에 ⟦0⟧까지")

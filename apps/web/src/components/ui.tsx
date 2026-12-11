@@ -2,7 +2,7 @@
 import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
 import { Component, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { reportError } from "../lib/api";
-import { arrow, pct, tone } from "../lib/format";
+import { arrow, pct, signedWon, tone } from "../lib/format";
 import { go, type Route } from "../lib/router";
 import { onSound, setSound, soundOn } from "../lib/sfx";
 
@@ -39,6 +39,18 @@ export function Delta({ x, digits = 1, className = "" }: { x: number; digits?: n
     <span className={`delta ${tone(r)} ${className}`}>
       <span aria-hidden>{arrow(r)} </span>
       {pct(r, digits)}
+    </span>
+  );
+}
+
+/** ▲ +78만 원 — 번 돈(월급·사건으로 들어온 돈은 빼고). 화면의 큰 숫자는 이것 하나 */
+export function Money({ x, className = "" }: { x: number; className?: string }) {
+  const man = Math.round(x / 10_000);
+  const t = man > 0 ? "up" : man < 0 ? "down" : "flat";
+  return (
+    <span className={`delta ${t} ${className}`}>
+      <span aria-hidden>{man > 0 ? "▲" : man < 0 ? "▼" : ""} </span>
+      {signedWon(x)}
     </span>
   );
 }
@@ -262,6 +274,11 @@ export function toast(text: string, opt?: { action?: ToastItem["action"]; tone?:
     toasts = toasts.filter((t) => t.id !== id);
     emit();
   }, opt?.ms ?? 3200);
+}
+/** 주가 넘어가면 지난 주의 '주문 담음 · 되돌리기' 알림은 의미가 없다 → 결과 카드 버튼을 가리지 않게 지운다 */
+export function clearToasts() {
+  toasts = [];
+  emit();
 }
 export function Toasts() {
   const list = useSyncExternalStore(

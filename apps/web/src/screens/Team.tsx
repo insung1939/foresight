@@ -31,6 +31,15 @@ export default function Team() {
           <p className="eyebrow">{TEAM.course}</p>
           <h1>타임슬립 개미 · {TEAM.name}</h1>
           <p className="lead">1,000만 원과 폰 하나로, 실제로 있었던 시장의 석 달(12주)을 다시 산다. 유튜버 라이벌과 코스피를 이겨라.</p>
+          {/* 강의계획서: '별도 슬라이드 없이 팀 프로젝트 페이지로 발표' → 발표는 이 팀 페이지의 발표 모드(같은 서비스 안의 /final/)로 */}
+          <div className="team-present">
+            <a className="btn primary" href="/final/" data-ux="Primary Action">
+              🎤 발표 모드로 보기 (17장 · 15분)
+            </a>
+            <a className="btn ghost" href="#/team" onClick={(e) => (e.preventDefault(), document.getElementById("team")?.scrollIntoView({ behavior: "smooth" }))}>
+              🔗 서비스 · GitHub · Swagger
+            </a>
+          </div>
         </header>
         <nav className="toc" aria-label="목차">
           {TOC.map(([id, t]) => (
@@ -98,7 +107,7 @@ export default function Team() {
               <b>궁금하면</b> 범고래 박사에게 &lsquo;왜 화제야?&rsquo; — 그 주까지의 영상만 찾아 출처와 함께 답한다(미래 정보 차단)
             </li>
             <li>
-              <b>사고 넘긴다</b> 금액 버튼 한 번 → ▶ 다음 주 → 그 주 실제 가격으로 결과, 같은 기간 유튜버 성적과 순위 비교
+              <b>사고 넘긴다</b> 이번 주 질문에 버튼 하나 → ▶ 다음 주 → 그 주 실제 가격으로 결과, 같은 기간 유튜버 성적과 순위 비교
             </li>
             <li>
               <b>흔들린다</b> 월급·리딩방 초대·찌라시 같은 인생 사건, 손실 땐 멘탈이 깎이고 0이면 패닉셀 — 사건마다 &lsquo;💡 실제로는&rsquo; 한 줄
@@ -133,7 +142,7 @@ export default function Team() {
               </tr>
               <tr>
                 <td>&ldquo;용어·규칙이 어렵다&rdquo;</td>
-                <td>쉬운 모드(금액 버튼·이번 주 할 일), 업종 풀이, 1분 게임 방법, 오프닝 이야기</td>
+                <td>쉬운 모드(매주 질문 하나·금액 버튼), 큰 숫자는 '번 돈' 하나, 업종 풀이, 1분 게임 방법, 오프닝 이야기</td>
               </tr>
             </tbody>
           </table>

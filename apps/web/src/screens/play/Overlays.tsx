@@ -2,12 +2,12 @@
 import { Art } from "../../components/Art";
 import { usePro } from "../../lib/mode";
 import { motion } from "motion/react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Ant, Orca, Tuber, rivalLine, type CharId } from "../../components/Characters";
 import { CountUp, Delta, LineChart, Mental, Modal, Sheet, toast } from "../../components/ui";
 import { ApiError, api } from "../../lib/api";
 import { sfx } from "../../lib/sfx";
-import { pct, views, won } from "../../lib/format";
+import { pct, signedWon, views, won } from "../../lib/format";
 import type { AskOut, Asset, EventCard, View, Week } from "../../lib/types";
 import { sectorOf } from "../../lib/sectors";
 import { nextFurniture, unlockedFurniture, FURNITURE } from "../../lib/room";
@@ -304,7 +304,9 @@ export function EventModal({ ev, busy, onChoose }: { ev: EventCard | null; busy:
 }
 
 // ---------------------------------------------------------------- 주간 결과
-export function WeekModal({ week, before, after, onNext }: { week: Week | null; before: View | null; after: View | null; onNext: () => void }) {
+export type MileGot = { at: number[]; stars: number; before: number; after: number } | null;
+
+export function WeekModal({ week, before, after, mile, onNext }: { week: Week | null; before: View | null; after: View | null; mile: MileGot; onNext: () => void }) {
   const [pro] = usePro(); // 쉬운 모드는 수익 · 멘탈 이유 · 내 종목 · 순위만(산만하지 않게)
   if (!week || !before || !after) return <Modal open={false} label="">{null}</Modal>;
   const byK = Object.fromEntries(before.assets.map((a) => [a.k, a]));
@@ -321,19 +323,22 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
   const mine = Object.entries(week.mine).sort((a, b) => b[1] - a[1]);
   const auto = week.trades.filter((t) => t.auto);
   const last = after.done;
+  const earned = week.value - prevValue; // 이번 주 번 돈(월급·행운 상금은 빼고)
+  const fresh = mile ? FURNITURE.filter((f) => unlockedFurniture(mile.after).includes(f.id) && !unlockedFurniture(mile.before).includes(f.id)) : [];
   return (
     <Modal open label={`${week.t + 1}주차 결과`}>
       <div className={`week ${week.r > 0.0005 ? "good" : week.r < -0.0005 ? "bad" : ""}`}>
         <p className="eyebrow">
           {week.t + 1}주차 마감 · {after.season - after.t > 0 ? `${after.season - after.t}주 남음` : "마지막 주"}
         </p>
+        {/* 큰 숫자는 하나: 이번 주 번 돈. 수익률·자산은 작게 */}
         <p className="wk-ret">
-          <span className={week.r > 0.0005 ? "up" : week.r < -0.0005 ? "down" : ""}>
-            <CountUp to={week.r * 100} format={(n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`} duration={0.9} />
+          <span className={Math.round(earned / 10_000) > 0 ? "up" : Math.round(earned / 10_000) < 0 ? "down" : ""}>
+            <CountUp to={earned} format={signedWon} duration={0.9} />
           </span>
         </p>
         <p className="wk-val">
-          {won(prevValue)} → <b>{won(week.value)}</b>
+          이번 주 <Delta x={week.r} /> · 내 자산 <b>{won(week.value)}</b>
         </p>
 
         {week.panic && <p className="inline-alert danger">😱 멘탈이 바닥나서 가진 걸 모두 팔아 버렸어요(패닉셀). 멘탈 35로 다시 시작해요.</p>}
@@ -371,6 +376,12 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
             {week.luck.icon} {week.luck.text}
           </motion.p>
         )}
+        {mile && (
+          <motion.p className="wk-mile" initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.6, type: "spring" }} data-ux="Variable Reward · Inline">
+            🎁 수익률 +{Math.round(Math.max(...mile.at) * 100)}% 돌파! <b>⭐+{mile.stars}</b>
+            {fresh.length > 0 && <> · 새 가구 {fresh.map((f) => `${f.icon} ${f.name}`).join(", ")}</>}
+          </motion.p>
+        )}
         {auto.length > 0 && (
           <p className="muted small">
             자동 매매: {auto.map((t) => `${byK[t.k]?.code} ${tradeVerb(t)} ${Math.abs(t.q)}주${(t as { rule?: string }).rule ? `(${RULE_KO[(t as { rule?: string }).rule!]})` : ""}`).join(", ")}
@@ -380,6 +391,7 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
         <div className="wk-rank">
           <p className="sec-title">
             순위 {myNow}/{rows.length} {myNow < myPrev ? <span className="up">▲{myPrev - myNow}</span> : myNow > myPrev ? <span className="down">▼{myNow - myPrev}</span> : null}
+            <small className="muted"> · 시작부터 수익률(월급 빼고)</small>
           </p>
           <ol>
             {rankNow.map((r) => (
@@ -414,11 +426,14 @@ export function WeekModal({ week, before, after, onNext }: { week: Week | null; 
   );
 }
 
-// ---------------------------------------------------------------- 첫 판 안내(코치마크 3개)
+// ---------------------------------------------------------------- 첫 판 안내(한 장)
+// 3장 → 1장: 무엇을 할지는 화면 위 '이번 주 질문'이 매주 알려 준다(토스: 설명보다 해 보게)
 const STEPS = [
-  { sel: "[data-tour=hud]", title: "실제 과거 주가로 하는 투자 게임이에요", body: "버튼 한 번 = 진짜 1주가 지나가요. 맨 위에 내 돈과 순위가 보여요." },
-  { sel: "[data-tour=market]", title: "회사 이름은 가려 뒀어요", body: "정답을 기억으로 맞히지 못하게요(끝나면 공개). 하나를 눌러 차트와 유튜브 영상을 보고 사 보세요. 고르기 어려우면 맨 위 📊 시장 전체(코스피)!" },
-  { sel: "[data-tour=next]", title: "다 골랐으면 다음 주 ▶", body: "담아 둔 주문은 그 주의 실제 가격으로 한 번에 사고팔아요. 목표는 유튜버 3명과 코스피보다 많이 버는 것!" },
+  {
+    sel: "[data-tour=hud]",
+    title: "진짜 있었던 주가로 하는 투자 게임이에요",
+    body: "회사 이름은 가려 뒀어요(끝나면 공개). 매주 질문 하나에 답하고 ▶ 다음 주를 누르면, 그 주의 진짜 가격으로 결과가 나와요. 목표는 유튜버 3명과 코스피보다 많이 벌기!",
+  },
 ];
 
 /** 첫 판 안내(제어형). 2단계는 '직접 해 보기': 종목을 눌러야 넘어간다(Learning by doing) */
@@ -436,7 +451,7 @@ export function Tour({ i, onNext, onDone, waiting }: { i: number; onNext: () => 
   }, [i]);
   if (waiting) return null; // 시트를 보는 동안은 숨긴다
   const s = STEPS[i];
-  const doIt = i === 1;
+  const doIt = false; // 예전 2단계 '직접 해 보기'는 이번 주 질문이 대신한다
   const below = box ? box.top < window.innerHeight / 2 : true;
   return (
     <div className={`tour ${doIt ? "do" : ""}`} role="dialog" aria-modal={!doIt} aria-label="처음 하는 분을 위한 안내" data-ux="Coach Marks · Spotlight · Learning by Doing">
@@ -904,5 +919,72 @@ function Glance({ a }: { a: Asset }) {
       <p>{sentence}</p>
       <p className="muted small">영상 내용 자체는 범고래 박사에게 &lsquo;유튜버들은 뭐라고 해?&rsquo;를 눌러 보세요. 그때까지 나온 영상들을 모아 정리해 줘요.</p>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------- 이번 주 질문(토스: 한 화면에 질문 하나)
+// 후기·직접 플레이: 처음 하는 사람은 화면 전체(광장·영상·종목 목록)를 받고 뭘 할지 몰라 [다음 주]만 누른다.
+// → 매주 질문 하나와 버튼 2~3개. 답하면 주문이 담기고, 목록·시트는 더 보고 싶은 사람만.
+export function WeekAsk({ v, orders, onOrder, onDone }: { v: View; orders: Order[]; onOrder: (o: Order) => void; onDone: () => void }) {
+  const p = preview(v, orders);
+  const byK = Object.fromEntries(v.assets.map((a) => [a.k, a]));
+  const amt = (v.value >= 20_000_000 ? 1_000_000 : 500_000) * 2; // 쉬운 모드 금액 버튼의 가운데 값(보통 100만 원)
+  const qtyFor = (a: Asset) => Math.min(maxBuy(v, p, a), Math.round(amt / (a.price * (1 + v.fees[a.market].buy))));
+  const buyOk = (a: Asset | undefined): a is Asset => !!a && !a.locked && canBuy(v, p, a) === null && qtyFor(a) >= 1;
+  const longs = v.pos.filter((x) => !x.short && x.qty > 0 && byK[x.k]);
+  type Opt = { label: string; tone: "buy" | "sell" | "ghost"; o?: Order };
+  let q: ReactNode;
+  let opts: Opt[];
+  if (longs.length) {
+    // 가진 종목 중 지난주에 가장 크게 움직인 것 하나만 묻는다
+    const a = longs.map((x) => byK[x.k]).sort((x, y) => Math.abs(y.chg) - Math.abs(x.chg))[0];
+    const held = p.qty[a.k] ?? 0;
+    q = (
+      <>
+        내가 가진 <b>{a.code}</b>, 지난주 <Delta x={a.chg} />. 어떻게 할까요?
+      </>
+    );
+    opts = [
+      ...(held >= 2 ? [{ label: "절반 팔기", tone: "sell" as const, o: { k: a.k, q: -Math.floor(held / 2) } }] : []),
+      ...(buyOk(a) ? [{ label: `${won(amt)} 더 사기`, tone: "buy" as const, o: { k: a.k, q: qtyFor(a) } }] : []),
+      { label: "그대로 둘래요", tone: "ghost" },
+    ];
+  } else {
+    const hot = v.assets.filter((a) => !a.locked && a.k !== v.etf).sort((x, y) => y.hype - x.hype)[0];
+    const etf = byK[v.etf];
+    if (!hot) return null;
+    q = (
+      <>
+        지난주 유튜브 화제 1위는 <b>{hot.code}</b>(<Delta x={hot.chg} />). 어떻게 할까요?
+      </>
+    );
+    opts = [
+      ...(buyOk(hot) ? [{ label: `${hot.code} ${won(amt)} 사기`, tone: "buy" as const, o: { k: hot.k, q: qtyFor(hot) } }] : []),
+      ...(buyOk(etf) ? [{ label: `📊 시장 전체 ${won(amt)} 사기`, tone: "buy" as const, o: { k: etf.k, q: qtyFor(etf) } }] : []),
+      { label: "이번 주는 쉬기", tone: "ghost" },
+    ];
+  }
+  if (v.skip || opts.length < 2) return null;
+  return (
+    <motion.section className="week-ask" initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} aria-label="이번 주 질문" data-ux="One Question per Screen">
+      <p className="wa-q">
+        <span className="wa-tag">{v.t + 1}주차 질문</span> {q}
+      </p>
+      <div className="wa-btns">
+        {opts.map((x) => (
+          <button
+            key={x.label}
+            className={`qt-btn ${x.tone === "ghost" ? "" : x.tone} ${x.tone === "ghost" ? "wa-skip" : ""}`}
+            onClick={() => {
+              if (x.o) onOrder(x.o); // 담았다는 토스트(되돌리기 포함)는 onOrder 가 띄운다
+              onDone();
+            }}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small wa-more">다른 종목은 아래 목록에서 눌러 보세요</p>
+    </motion.section>
   );
 }

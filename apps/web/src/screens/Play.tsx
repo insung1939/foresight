@@ -4,7 +4,7 @@ import { isPro, usePro } from "../lib/mode";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ant, moodOf, type CharId } from "../components/Characters";
-import { Delta, ErrorState, Loading, Mental, SoundToggle, toast } from "../components/ui";
+import { ErrorState, Loading, Mental, Money, SoundToggle, clearToasts, toast } from "../components/ui";
 import { ApiError, api } from "../lib/api";
 import { pct, won } from "../lib/format";
 import { claimMiles, progress } from "../lib/progress";
@@ -14,7 +14,7 @@ import { KEYS, read, write } from "../lib/storage";
 import type { RunOut, View, Week } from "../lib/types";
 import { canBuy, merge, orderVerb, preview, tradeVerb, type Order } from "./play/logic";
 import { RunContext } from "./play/ctx";
-import { AssetSheet, EV_LESSON, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekModal } from "./play/Overlays";
+import { AssetSheet, EV_LESSON, EventModal, GoalIntro, LuckPick, MileBox, MissionsSheet, Recap, ShakyConfirm, Temptation, Tour, WeekAsk, WeekModal } from "./play/Overlays";
 import { Account, Feed, MarketList, Rivals } from "./play/Panels";
 
 type Tab = "feed" | "market" | "account" | "rivals";
@@ -30,13 +30,6 @@ export const isDemo = () => query().demo === "1";
 const runKey = () => (isDemo() ? sessionStorage.getItem("ant:demo") : read<string>(KEYS.run));
 const clearRun = () => (isDemo() ? sessionStorage.removeItem("ant:demo") : write(KEYS.run, null));
 
-/** 이번 주가 '큰 주'인가(큰 창으로 보여줄 만한가) */
-function bigWeek(w: Week, before: View, after: View): boolean {
-  const rank = (v: View, me: number) => [me, ...v.rivals.map((r) => r.twr), v.kospi].sort((a, b) => b - a).indexOf(me) + 1;
-  const firstNow = rank(after, after.twr) === 1 && rank(before, before.twr) !== 1;
-  return Math.abs(w.r) >= 0.05 || w.panic || firstNow || after.done || w.dm <= -10;
-}
-
 export default function Play() {
   // 판 id 는 화면을 열 때 한 번만 읽는다. 끝나고 저장소에서 지운 뒤 다시 읽으면 '판 없음 → 홈'으로 튕긴다(결산을 못 봄)
   const [id] = useState(runKey);
@@ -48,7 +41,7 @@ export default function Play() {
   const [tab, setTab] = useState<Tab>("feed");
   const [sheet, setSheet] = useState<string | null>(null);
   const [busy, setBusy] = useState<false | "next" | "skip" | "event">(false);
-  const [big, setBig] = useState<{ week: Week; before: View; after: RunOut } | null>(null);
+  const [big, setBig] = useState<{ week: Week; before: View; after: RunOut; mile: ReturnType<typeof claimMiles> } | null>(null);
   const [recap, setRecap] = useState<{ weeks: Week[]; before: View; after: View } | null>(null);
   const [missions, setMissions] = useState(false);
   const [tour, setTour] = useState(false);
@@ -60,6 +53,7 @@ export default function Play() {
   const [luckRun, setLuckRun] = useState<RunOut | null>(null);
   const [goalSeen, setGoalSeen] = useState(() => !!(id && read(`ant:goal:${id}`)));
   const [mile, setMile] = useState<ReturnType<typeof claimMiles>>(null);
+  const [askSeen, setAskSeen] = useState(-1); // 이번 주 질문에 답한 주(t)
 
   useEffect(() => {
     if (!id) {
@@ -170,8 +164,9 @@ export default function Play() {
     const total = weeks.reduce((a, w) => a * (1 + w.r), 1) - 1;
     sfx(weeks.some((w) => w.panic) ? "alarm" : total > 0.0005 ? "hit" : total < -0.0005 ? "miss" : "tick");
     buzz(total > 0.0005 ? [10, 40, 10] : 30);
-    if (weeks.length === 1 && bigWeek(last, before, r.view)) {
-      setBig({ week: last, before, after: r });
+    // 한 주는 늘 같은 결과 카드(토스: 같은 일은 같은 모양으로). 가구 상자도 따로 띄우지 않고 이 카드 안에
+    if (weeks.length === 1) {
+      setBig({ week: last, before, after: r, mile: isDemo() ? null : claimMiles(r.id, r.view.miles) });
     } else {
       setRun(r);
       setRecap({ weeks, before, after: r.view });
@@ -184,6 +179,7 @@ export default function Play() {
     if (!run || !v || busy) return;
     setBusy("next");
     setRecap(null);
+    clearToasts();
     sfx("whoosh");
     try {
       const r = await api.turn(run.id, orders, null, v.t);
@@ -266,6 +262,7 @@ export default function Play() {
   const mDone = v.missions.filter((m) => m.state === "done").length;
   const canSkip = !nOrders && !v.pending && left > 1;
   const hot = [...v.assets].filter((a) => !a.locked && a.k !== v.etf).sort((a, b) => b.hype - a.hype)[0];
+  const showAsk = askSeen !== v.t && !nOrders && !v.pending && !v.skip && !v.luckPick && !tour && !big && !recap;
   const showTempt = pro && v.tier.id === "anxious" && temptSeen !== v.t && !v.pending && !big && !tour && !v.luckPick && !!hot;
 
   return (
@@ -291,9 +288,9 @@ export default function Play() {
               <motion.i initial={false} animate={{ width: `${(v.t / v.season) * 100}%` }} />
             </span>
           </div>
-          <div className="hud-val">
+          <div className="hud-val" title="번 돈 = 지금 자산 − 넣은 돈(월급·사건 돈은 빼고)">
             <b>{won(v.value)}</b>
-            <Delta x={v.twr - 1} />
+            <Money x={v.value - v.deposits} />
           </div>
           <Mental value={v.mental} compact />
           {pro && v.tier.id !== "ok" && (
@@ -322,7 +319,7 @@ export default function Play() {
           {v.goal && v.rivals[v.goal.i] && <GoalBar v={v} />}
         </div>
         {pro && v.mode === "practice" && v.t === 0 && <p className="hud-note info">🐜 연습 시즌: 8주 · 국내 6종목. 마음 편히 사고팔아 보세요!</p>}
-        {!pro && !v.skip && (
+        {!pro && !v.skip && !showAsk && (
           <p className="hud-note todo" aria-live="polite" data-ux="Coach Mark · Next Step">
             {nOrders > 0
               ? `👉 주문 ${nOrders}건 담았어요. 이제 ▶ 다음 주!`
@@ -337,6 +334,8 @@ export default function Play() {
         {pro && v.tier.id === "calm" && !v.skip && <p className="hud-note info">😎 침착 보너스: 이번 주 수수료 0원</p>}
         {pro && v.tier.id === "shaky" && <p className="hud-note">😰 멘탈 흔들림: 수수료 1.5배 · 한 주 쉬면 회복돼요</p>}
       </header>
+
+      {showAsk && <WeekAsk key={v.t} v={v} orders={orders} onOrder={addOrder} onDone={() => setAskSeen(v.t)} />}
 
       <main className={`panels tab-${tab}`}>
         <section className="panel p-feed" aria-label="피드">
@@ -423,7 +422,7 @@ export default function Play() {
           addOrder(o, true);
         }}
       />
-      <WeekModal week={big?.week ?? null} before={big?.before ?? null} after={big?.after.view ?? null} onNext={afterBig} />
+      <WeekModal week={big?.week ?? null} before={big?.before ?? null} after={big?.after.view ?? null} mile={big?.mile ?? null} onNext={afterBig} />
       <GoalIntro
         open={!goalSeen && v.t === 0 && v.mode !== "practice" && !v.luckPick && !luckRun && !tour && !isDemo()}
         v={v}

@@ -107,7 +107,7 @@
     <div class="g3 facts">
       <div class="card fact" data-in="1">
         <p class="q">유튜버를 따라 샀다면</p>
-        <div class="mega"><span data-b="ghosts.beat" data-count="5">5</span><small>/ <span data-b="ghosts.n">46</span>명</small></div>
+        <div class="mega"><span data-b="ghosts.beat" data-count="3">3</span><small>/ <span data-b="ghosts.n">47</span>명</small></div>
         <p class="a">만 코스피를 이겼다</p>
         <svg id="histo" class="chart" viewBox="-4 -4 430 186" role="img" aria-label="유튜버 고스트 수익률 분포"></svg>
       </div>
@@ -118,9 +118,9 @@
       </div>
       <div class="card fact" data-in="3">
         <p class="q">+15% 급등한 다음 주</p>
-        <div class="mega"><span data-b="momentum.afterJump.win|pct0" data-count="46" data-suf="%">46%</span><small>만 올랐다</small></div>
+        <div class="mega"><span data-b="momentum.afterJump.win|pct0" data-count="46" data-suf="%">46%</span><small>가 올랐다</small></div>
         <div id="dotgrid" class="dotgrid" aria-hidden="true"></div>
-        <p class="a">아무 주나(<span data-b="all.win|pct0">45%</span>)와 <b>비슷</b></p>
+        <p class="a">아무 주나(<span data-b="all.win|pct0">46%</span>)와 <b>같다</b> — 급등은 신호가 아니다</p>
       </div>
     </div>
     <p class="punch sm ctr" data-in="3">지나고 보면 쉽다. <b>그 순간엔 어렵다.</b></p>
@@ -162,8 +162,8 @@
     <p class="loop-h" data-in="1">기본 흐름 <small>Basic flow</small></p>
     <ol class="week-loop" data-in="1">
       <li><i>📱</i><b>월요일 피드</b></li>
-      <li><i>🐳</i><b>범고래 박사</b></li>
-      <li><i>💵</i><b>금액 버튼 한 번</b></li>
+      <li><i>🐳</i><b>궁금하면 박사</b></li>
+      <li><i>❓</i><b>이번 주 질문 하나</b></li>
       <li><i class="play">▶</i><b>다음 주</b></li>
       <li><i>📨</i><b>인생 사건</b></li>
       <li><i>🏁</i><b>결산 · 엔딩</b></li>
@@ -211,7 +211,7 @@
           <li><b>검증</b><span>7가지</span></li>
         </ol>
         <div class="rag-nums">
-          <div><b data-b="rag.docs">2,829</b><span>색인 문서</span></div>
+          <div><b data-b="rag.docs">5,266</b><span>색인 문서</span></div>
           <div><b>0 / 30</b><span>문제 답</span></div>
           <div><b><span data-b="ask.p50|sec">4.1</span>초</b><span>응답 중간값</span></div>
         </div>
@@ -301,7 +301,8 @@
         </ul>
       </div>
     </div>
-    <p class="fbsum" data-in="3"><b>82</b>번 듣고 고쳤다</p>
+    <div class="tossx" data-in="4"><b>🔎 토스 UX 원칙으로 다시 점검</b><span>한 화면 · 질문 하나</span><span>큰 숫자는 ‘번 돈’ 하나</span><span>결과 카드 한 모양</span></div>
+    <p class="fbsum" data-in="4"><b>89</b>번 듣고 고쳤다</p>
   </section>
 
   <!-- 8. 데이터 -->
@@ -357,16 +358,16 @@
 <section class="slide" id="nfr" data-title="비기능 요구사항" data-tag="13 · 비기능 요구사항 — 잰 값으로">
     <h2><span class="grad">느렸는데, 빨라졌다</span></h2>
     <div class="nfr">
-      <div class="card nf hl" data-in="1"><p class="nh">⚡ 속도</p><div class="nbig"><b>18.4 → <span data-b="ask.p50|sec">4.1</span><small>초</small></b><small>AI 답</small></div></div>
-      <div class="card nf" data-in="2"><p class="nh">🧪 신뢰성</p><div class="nbig"><b>40</b><small>자동 테스트</small></div></div>
-      <div class="card nf" data-in="2"><p class="nh">🙂 사용성</p><div class="nbig"><b data-b="ux.modes.daily.rate|pct0">74%</b><small>12주 완주율</small></div></div>
-      <div class="card nf" data-in="3"><p class="nh">🔐 보안 · 비용</p><div class="nbig"><b>0<small>원</small></b><small>개인정보도 0</small></div></div>
+      <div class="card nf hl" data-in="1"><p class="nh">⚡ 속도</p><div class="nbig"><b>18.4 → <span data-b="ask.p50|sec">4.1</span><small>초</small></b><small>AI 답</small></div><ul><li>가벼운 모델 먼저</li><li>생각 단계 최소 · 12초 제한</li><li>3D 방 첫 멈춤 6 → 0.8초</li></ul></div>
+      <div class="card nf" data-in="2"><p class="nh">🧪 신뢰성</p><div class="nbig"><b>41</b><small>자동 테스트</small></div><ul><li>올릴 때마다 CI</li><li>결산 검산</li></ul></div>
+      <div class="card nf" data-in="2"><p class="nh">🙂 사용성</p><div class="nbig"><b data-b="ux.modes.daily.rate|pct0">71%</b><small>12주 완주율</small></div><ul><li>서버가 직접 집계</li><li>매주 질문 하나</li></ul></div>
+      <div class="card nf" data-in="3"><p class="nh">🔐 보안 · 비용</p><div class="nbig"><b>0<small>원</small></b><small>개인정보도 0</small></div><ul><li>키는 서버에만</li><li>요청 한도 · 보안 헤더</li></ul></div>
     </div>
   </section>
 
   <!-- 만든 방법: 프롬프트 → 비기능 개선 · 서브에이전트 검증 -->
   <section class="slide" id="how" data-title="만든 방법 · 프롬프트와 독립 검증" data-tag="14 · 만든 방법 — 프롬프트 → 비기능 개선 · 서브에이전트 검증">
-    <h2>AI에게 시키고, <span class="grad">다른 AI가 채점</span>했다</h2>
+    <h2>AI에게 시키고, <span class="grad">다른 AI가 검사</span>했다</h2>
     <div class="howx">
       <table class="fb pr">
         <thead><tr><th>던진 요청</th><th>비기능</th><th>전 → 후</th></tr></thead>
@@ -379,11 +380,12 @@
       </table>
       <div class="card judge" data-in="2">
         <p class="nh">🧑‍⚖️ 서브에이전트 독립 심사</p>
-        <p class="jd">채점 기준만 받은 <b>다른 AI</b></p>
-        <div class="jscore" id="jscore"><small>서비스</small><span>62</span><i>→</i><b>74</b><small>발표</small><span>70.5</span><i>→</i><b>78.5</b></div>
+        <p class="jd">채점 기준만 받은 <b>다른 AI</b>가 찾고, 사람이 고쳤다</p>
         <ul class="ai-l">
-          <li><b>수수료 계산 오류</b> 발견</li>
-          <li><b>발표의 과장</b> 발견</li>
+          <li><b>수수료</b>가 수익률에 안 잡힘 → 고침</li>
+          <li>같은 주 <b>두 번 처리</b> → 거절</li>
+          <li>발표 문장 ≠ 데이터 → 고침</li>
+          <li>AI 평가 ‘문제 0’ 속 <b>‘A닉스’</b> → 사람이 찾아 고침</li>
         </ul>
       </div>
     </div>
@@ -396,11 +398,11 @@
     <h2>사람은 유튜버보다 <span class="grad">덜 흔들렸을까?</span></h2>
     <div class="resx">
       <div class="card rbig" data-in="1">
-        <p class="q">끝까지 한 <b data-b="players.n">16</b>명 중</p>
-        <div class="mega"><span id="ytbeat-n">11/16</span></div>
+        <p class="q">끝까지 한 <b data-b="players.n">22</b>명 중</p>
+        <div class="mega"><span id="ytbeat-n">14/22</span></div>
         <p class="a">유튜버 <b>3명 모두</b> 이김</p>
         <div id="ytbeat" class="stackbar"></div>
-        <p class="a2">코스피 이김 <b data-b="players.beatIndex|pct0">50%</b></p>
+        <p class="a2">코스피 이김 <b data-b="players.beatIndex|pct0">46%</b></p>
       </div>
       <div class="card" data-in="1">
         <p class="q">많이 받은 칭호</p>
@@ -410,9 +412,9 @@
       <div class="card" data-in="1">
         <p class="q">완주율 · 걸린 시간</p>
         <ul class="modes">
-          <li><span>오늘의 시드 12주</span><b data-b="ux.modes.daily.rate|pct0">78%</b><small><span data-b="ux.modes.daily.minutes|f1">5.8</span>분</small></li>
-          <li><span>연습 8주</span><b data-b="ux.modes.practice.rate|pct0">33%</b><small><span data-b="ux.modes.practice.minutes|f1">2.8</span>분</small></li>
-          <li><span>자유(옛 26주 포함)</span><b data-b="ux.modes.free.rate|pct0">29%</b><small><span data-b="ux.modes.free.minutes|f1">8.0</span>분</small></li>
+          <li><span>오늘의 시드 12주</span><b data-b="ux.modes.daily.rate|pct0">71%</b><small><span data-b="ux.modes.daily.minutes|f1">2.7</span>분</small></li>
+          <li><span>연습 8주</span><b data-b="ux.modes.practice.rate|pct0">25%</b><small><span data-b="ux.modes.practice.minutes|f1">2.3</span>분</small></li>
+          <li><span>자유(옛 26주 포함)</span><b data-b="ux.modes.free.rate|pct0">20%</b><small><span data-b="ux.modes.free.minutes|f1">8.0</span>분</small></li>
         </ul>
         <p class="a2"><b>첫 판 이탈</b>은 숙제</p>
       </div>
@@ -427,10 +429,10 @@
         <p class="next" data-in="2">다음 → 🏫 학교 · 증권사 <b>반별 리그</b></p></div>
       <div class="lim" data-in="1">
         <ul class="lims big">
-          <li><b>데이터 <span data-b="pack.weeks">67</span>주</b></li>
-          <li><b>첫 응답 30초</b><span>무료 서버</span></li>
+          <li><b>데이터 <span data-b="pack.weeks">68</span>주</b><span>한 가지 시장 국면</span></li>
+          <li><b>동시 30명 부하 시험 전</b><span>AI 무료 한도</span></li>
           <li><b>색인 <span data-b="quality.ragIndexed">4,026</span> / <span data-b="quality.ragTotal">10,142</span></b></li>
-          <li><b>첫 판 완주 <span data-b="ux.modes.practice.rate|pct0">30%</span></b></li>
+          <li><b>첫 판 완주 <span data-b="ux.modes.practice.rate|pct0">25%</span></b><span>→ 매주 질문으로 개선 중</span></li>
         </ul>
       </div>
     </div>

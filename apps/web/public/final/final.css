@@ -378,3 +378,7 @@
 #how .jscore { flex-wrap: wrap; row-gap: 10px; } #how .jscore b { font-size: 76px; } #how .jscore span { font-size: 34px; } #how .jscore small { font-size: 18px; flex-basis: 100%; }
 .lims.big { flex: 1; } .lims.big li { flex: 1; align-items: center; } .lims.big b span { font-size: inherit; color: inherit; font-weight: inherit; }
 .stack #how table.pr { font-size: 15px; height: auto; } .stack #how table.pr td { padding-top: 10px; padding-bottom: 10px; } .stack #how .jscore b { font-size: 44px; } .stack #how .jd, .stack #how .ai-l li { font-size: 16px; }
+/* 10장: 토스 UX 원칙 점검 줄 */
+.tossx { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; font-size: 20px; }
+.tossx b { font-weight: 900; }
+.tossx span { padding: 6px 14px; border-radius: 99px; background: #f3efff; color: #5b3fd6; font-weight: 800; }

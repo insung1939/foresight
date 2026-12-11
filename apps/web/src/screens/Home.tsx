@@ -7,12 +7,12 @@ import { Manual } from "../components/Manual";
 import { usePro } from "../lib/mode";
 import { StoryIntro } from "../components/Story";
 import { RoomView } from "../components/Scene";
-import { Delta, Sheet, TopBar, toast } from "../components/ui";
+import { Delta, Money, Sheet, TopBar, toast } from "../components/ui";
 import { api, useAsync, type ApiError } from "../lib/api";
 import { todayKst, won } from "../lib/format";
 import { ALL_TITLES, charUnlocked, progress, save, unlocked } from "../lib/progress";
 import { nextFurniture, unlockedFurniture } from "../lib/room";
-import { go } from "../lib/router";
+import { go, query } from "../lib/router";
 import { sfx } from "../lib/sfx";
 import { KEYS, read, write } from "../lib/storage";
 import type { Market, Mode, RunOut } from "../lib/types";
@@ -27,7 +27,8 @@ export default function Home() {
   const [cont, setCont] = useState<RunOut | null>(null);
   const sure = useRef(0);
   const [busy, setBusy] = useState<Mode | null>(null);
-  const [pick, setPick] = useState<Mode | null>(null);
+  // 결산의 '진짜 시즌 시작'은 홈을 거치지 않고 바로 개미 고르기로(버튼을 다시 찾지 않게)
+  const [pick, setPick] = useState<Mode | null>(() => (query().start === "daily" ? "daily" : null));
   // 자유 플레이 기간: 12주(약 5분) · 24주(약 10분). 고른 값은 기억한다
   const [weeks, setWeeks] = useState<number>(() => (read<number>("ant:weeks") === 24 ? 24 : 12));
   // 처음 온 사람에게는 이야기(오프닝)를 한 번 저절로 보여 주고, 끝에서 게임 방법·첫 출근으로 잇는다
@@ -87,24 +88,11 @@ export default function Home() {
               <span className="grad">부자 될 수 있을까?</span>
             </h1>
             <p className="lead">진짜 있었던 시장 12주를 5분에. 유튜버보다 더 벌 수 있을까?</p>
+            {/* 토스: 첫 화면의 큰 버튼은 하나. 처음 온 사람은 '첫 출근'만, 모드·설명은 작은 링크로 */}
             <div className="cta">
-              <button className="btn manual-btn block" onClick={() => setManual(true)} data-ux="Help · Onboarding">
-                📖 게임 방법 1분 만에 보기
-              </button>
-              <button className="link center" onClick={() => setStory(true)}>
-                🎬 이야기 다시 보기
-              </button>
-              <div className="mode-sw" role="radiogroup" aria-label="게임 난이도" data-ux="Progressive Disclosure · Mode">
-                <button role="radio" aria-checked={!pro} className={!pro ? "on" : ""} onClick={() => setPro(false)}>
-                  🙂 쉬운 모드
-                </button>
-                <button role="radio" aria-checked={pro} className={pro ? "on" : ""} onClick={() => (setPro(true), toast("🎓 고수 모드: 수량 직접 입력 · 공매도 · 전략 카드 · 멘탈 구간 효과가 보여요"))}>
-                  🎓 고수 모드
-                </button>
-              </div>
               {cont && (
                 <button className="btn primary block" onClick={() => go("/play")}>
-                  이어하기 · {cont.view.t + 1}/{cont.view.season}주 <Delta x={cont.view.twr - 1} />
+                  이어하기 · {cont.view.t + 1}/{cont.view.season}주 <Money x={cont.view.value - cont.view.deposits} />
                 </button>
               )}
               {first && !cont ? (
@@ -112,10 +100,7 @@ export default function Home() {
                   <motion.button className="btn primary block glow" onClick={() => start("practice")} disabled={!!busy} whileTap={{ scale: 0.97 }}>
                     {busy === "practice" ? "시장을 여는 중…" : "첫 출근하기 🐜 (3분)"}
                   </motion.button>
-                  <p className="muted small center">연습 시즌: 8주 · 국내 6종목. 감을 잡고 나면 진짜 시즌이 열려요.</p>
-                  <button className="link center" onClick={() => setPick("daily")}>
-                    연습 건너뛰고 오늘의 시드 도전 →
-                  </button>
+                  <p className="muted small center">연습 8주 · 매주 질문 하나에 답하면 돼요.</p>
                 </>
               ) : (
                 <>
@@ -125,8 +110,33 @@ export default function Home() {
                   <button className="btn ghost block" onClick={() => setPick("free")} disabled={!!busy}>
                     🎲 자유 플레이 · 12주/24주 (무작위 시장)
                   </button>
+                  <div className="mode-sw" role="radiogroup" aria-label="게임 난이도" data-ux="Progressive Disclosure · Mode">
+                    <button role="radio" aria-checked={!pro} className={!pro ? "on" : ""} onClick={() => setPro(false)}>
+                      🙂 쉬운 모드
+                    </button>
+                    <button role="radio" aria-checked={pro} className={pro ? "on" : ""} onClick={() => (setPro(true), toast("🎓 고수 모드: 수량 직접 입력 · 공매도 · 전략 카드 · 멘탈 구간 효과가 보여요"))}>
+                      🎓 고수 모드
+                    </button>
+                  </div>
                 </>
               )}
+              <p className="center home-links">
+                <button className="link" onClick={() => setManual(true)} data-ux="Help · Onboarding">
+                  📖 게임 방법 1분
+                </button>
+                <span aria-hidden> · </span>
+                <button className="link" onClick={() => setStory(true)}>
+                  🎬 이야기 보기
+                </button>
+                {first && !cont && (
+                  <>
+                    <span aria-hidden> · </span>
+                    <button className="link" onClick={() => setPick("daily")}>
+                      연습 건너뛰기
+                    </button>
+                  </>
+                )}
+              </p>
             </div>
           </div>
           <div className="hero-room">
@@ -171,6 +181,7 @@ export default function Home() {
         </section>
 
         <div className="home-grid">
+          {!first && (
           <section className="card" aria-labelledby="dex">
             <h2 id="dex" className="sec-title">
               🏅 내 칭호 {got}/{ALL_TITLES.length}
@@ -179,6 +190,8 @@ export default function Home() {
             <p className="muted small">{p.runs ? `완주 ${p.runs}판 · 최고 등급 ${p.best}` : "판을 끝내면 투자 습관에 맞는 칭호가 붙어요."}</p>
           </section>
 
+          )}
+          {!first && (
           <section className="card" aria-labelledby="mk">
             <h2 id="mk" className="sec-title">
               🗺️ 갈 수 있는 시장
@@ -193,6 +206,7 @@ export default function Home() {
             </ul>
             <p className="muted small">오늘의 시드는 다 같이 하는 판이라 세 시장이 모두 열려 있어요.</p>
           </section>
+          )}
 
           <section className="card" aria-labelledby="today">
             <h2 id="today" className="sec-title">
