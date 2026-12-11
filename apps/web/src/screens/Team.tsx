@@ -148,7 +148,7 @@ export default function Team() {
           </table>
           {m && (
             <p className="callout">
-              우리 데이터에서 유튜버 {m.ghosts.n}명의 &lsquo;오른다&rsquo; 종목을 매주 따라 샀다면, 같은 기간 코스피(<Delta x={m.ghosts.kospi} />)를 이긴 채널은 <b>{m.ghosts.beat}명</b>뿐이었다. 화제가 많이 된 종목(지난주 언급 10건 이상)의 다음 주 평균은{" "}
+              우리 데이터에서 주식 유튜버 {m.ghosts.stock?.n ?? m.ghosts.n}명의 &lsquo;오른다&rsquo; 종목을 매주 따라 샀다면, 같은 기간 코스피(<Delta x={m.ghosts.kospi} />)를 이긴 채널은 <b>{m.ghosts.stock?.beat ?? m.ghosts.beat}명</b>뿐이었다. 화제가 많이 된 종목(지난주 언급 10건 이상)의 다음 주 평균은{" "}
               <Delta x={m.hype["10건 이상"]?.mean ?? 0} digits={2} />였다.
             </p>
           )}

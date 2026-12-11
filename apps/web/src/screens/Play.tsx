@@ -180,6 +180,14 @@ export default function Play() {
     }
   };
 
+  /** 서버는 이미 그 주를 처리했다(느린 응답 뒤 다시 누름) → 서버의 지금 주차로 화면을 다시 맞춘다 */
+  const stale = (e: ApiError) => {
+    if (e.kind !== "conflict" || !e.message.includes("이미 처리된")) return false;
+    toast("이미 넘어간 주예요. 화면을 새로 맞출게요", { ms: 2500 });
+    window.setTimeout(() => window.location.reload(), 900);
+    return true;
+  };
+
   const next = async () => {
     if (!run || !v || busy) return;
     setBusy("next");
@@ -191,6 +199,7 @@ export default function Play() {
       land(r, [r.week!], v);
     } catch (e) {
       const ae = e as ApiError;
+      if (stale(ae)) return;
       toast(ae.kind === "conflict" ? `주문을 처리하지 못했어요: ${ae.message}` : ae.message, { tone: "warn", ms: 5000 });
       if (ae.kind === "conflict") setTab("account");
     } finally {
@@ -207,9 +216,10 @@ export default function Play() {
     setRecap(null);
     sfx("whoosh");
     try {
-      const r = await api.skip(run.id, 4);
+      const r = await api.skip(run.id, 4, v.t);
       land(r, r.weeks ?? [], v);
     } catch (e) {
+      if (stale(e as ApiError)) return;
       toast((e as ApiError).message, { tone: "warn" });
     } finally {
       setBusy(false);

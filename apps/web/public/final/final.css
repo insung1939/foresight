@@ -382,3 +382,7 @@
 .tossx { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; font-size: 20px; }
 .tossx b { font-weight: 900; }
 .tossx span { padding: 6px 14px; border-radius: 99px; background: #f3efff; color: #5b3fd6; font-weight: 800; }
+/* 3장: 코인 채널은 코스피와 비교하지 않고 따로 한 줄 */
+.fact .coin { font-size: 17px; font-weight: 700; color: var(--sub); margin-top: 6px; } .fact .coin b { color: var(--violet); }
+/* 비교 표: 예시 서비스 이름 */
+.cmp.wide td small { display: block; font-size: 15px; font-weight: 600; color: var(--mute); margin-top: 2px; }

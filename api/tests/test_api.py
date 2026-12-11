@@ -78,7 +78,7 @@ def buy_hot(v):
 
 
 def test_full_run_daily_hides_future_and_ranks():
-    r = client.post("/v1/runs", json={"mode": "daily", "nickname": "테스트개미"}).json()
+    r = client.post("/v1/runs", json={"mode": "daily", "nickname": "테스트개미"}, headers={"X-Device": "dev-full-run"}).json()
     v = r["view"]
     assert v["t"] == 0 and v["season"] == season.DAILY_LEN and v["cash"] == season.START_CASH
     assert len(v["assets"]) == sum(season.DAILY_UNIVERSE.values()) + 1 + 2  # + 코스피 ETF + 미국 지수 ETF 2개
@@ -218,6 +218,8 @@ def test_coach_check_catches_bad_answers():
 def test_meta_has_analysis():
     m = client.get("/v1/meta").json()
     assert m["hype"]["0건"]["n"] > 0 and m["ghosts"]["n"] > 10 and m["pack"]["weeks"] > 26
+    gs, gc = m["ghosts"]["stock"], m["ghosts"]["crypto"]
+    assert gs["n"] + gc["n"] == m["ghosts"]["n"] and gs["beat"] <= m["ghosts"]["beat"] and sum(n for _, n in gs["hist"]) == gs["n"]
 
 
 def test_event_endpoint_applies_before_orders():
@@ -376,6 +378,38 @@ def test_scrub_removes_product_codes_and_places():
     out = season._scrub("HBM4 수혜 ⟦3⟧ 대산단지 투입, ETF 와 AI 는 그대로")
     assert "HBM4" not in out and "대산" not in out and "ETF" in out and "AI" in out and "⟦3⟧" in out
 
+
+
+def test_title_hides_glued_names_products_and_time_clues():
+    st = {"assets": [{"i": 3, "code": "반도체 A"}, {"i": 7, "code": "미국 제약 A"}]}
+    out = season._code_title(st, "⟦3⟧닉스 급등, 일라이 ⟦7⟧ 신약, 아이폰·갤럭시 판매, 트럼프 발언과 비상계엄")
+    for w in ("닉스", "일라이", "아이폰", "갤럭시", "트럼프", "계엄"):
+        assert w not in out, (w, out)
+    assert "미국 제약 A" in out
+
+
+def test_advice_check_catches_soft_forms_but_not_ordinary_words():
+    for bad in ("곧 오를 겁니다", "지금 사는 게 좋아 보여요", "매수를 권해요", "상승할 가능성이 높아요", "매수 추천", "지금 사라"):
+        assert ai.ADVICE_RE.search(bad), bad
+    for fine in ("관심이 사라졌어요", "영상이 많이 올라왔어요", "지난주에 올랐어요", "공시가 나왔어요"):
+        assert not ai.ADVICE_RE.search(fine), fine
+
+
+def test_daily_run_without_device_is_not_ranked_and_skip_rejects_stale_week():
+    r = client.post("/v1/runs", json={"mode": "daily"}).json()
+    assert client.post(f"/v1/runs/{r['id']}/skip", json={"weeks": 1, "t": 5}).status_code == 409
+    from app.db import Run, Session
+    rid = r["id"]
+    for _ in range(40):
+        v = client.get(f"/v1/runs/{rid}").json()["view"]
+        if v["done"]:
+            break
+        if v["pending"]:
+            client.post(f"/v1/runs/{rid}/event", json={"choice": 0})
+        assert client.post(f"/v1/runs/{rid}/turn", json={"orders": [], "t": v["t"]}).status_code == 200
+    with Session() as s:
+        run = s.get(Run, rid)
+        assert run.done and not run.ranked
 
 
 def test_leaderboard_marks_my_run_and_renames_it():

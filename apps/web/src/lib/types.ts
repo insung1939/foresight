@@ -244,6 +244,8 @@ export interface Meta {
     top: { name: string; ret: number; weeks: number }[];
     bottom: { name: string; ret: number; weeks: number }[];
     hist: [number, number][];
+    stock?: { n: number; beat: number; plus: number; hist: [number, number][] };
+    crypto?: { n: number; plus: number; btc: number | null; beatBtc: number };
   };
   quality: { channelsAll: number; ghosts: number; ghostRule: string; poolRule: string; weeksWithTitles: number; assetWeeks: number; ragIndexed: number; ragTotal: number; masking: string };
   pack: { weeks: number; playable: number; from: string; to: string; assets: Record<Market, number>; channels: number; builtAt: string };

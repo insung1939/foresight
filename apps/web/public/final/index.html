@@ -106,10 +106,11 @@
     <h2>그때로 가면 <span class="grad">쉬울까?</span></h2>
     <div class="g3 facts">
       <div class="card fact" data-in="1">
-        <p class="q">유튜버를 따라 샀다면</p>
-        <div class="mega"><span data-b="ghosts.beat" data-count="3">3</span><small>/ <span data-b="ghosts.n">47</span>명</small></div>
+        <p class="q">주식 유튜버를 따라 샀다면</p>
+        <div class="mega"><span data-b="ghosts.stock.beat" data-count="5">5</span><small>/ <span data-b="ghosts.stock.n">36</span>명</small></div>
         <p class="a">만 코스피를 이겼다</p>
-        <svg id="histo" class="chart" viewBox="-4 -4 430 186" role="img" aria-label="유튜버 고스트 수익률 분포"></svg>
+        <svg id="histo" class="chart" viewBox="-4 -4 430 186" role="img" aria-label="주식 유튜버 고스트 수익률 분포"></svg>
+        <p class="coin">코인 유튜버 <span data-b="ghosts.crypto.n">11</span>명 중 플러스는 <b><span data-b="ghosts.crypto.plus">2</span>명</b></p>
       </div>
       <div class="card fact" data-in="2">
         <p class="q">유튜브 언급 수 → 다음 주</p>
@@ -134,9 +135,9 @@
         <table class="cmp wide">
           <thead><tr><th></th><th>실제<br>과거</th><th>바로<br>결과</th><th>유튜버<br>비교</th><th>시점 제한<br>AI</th></tr></thead>
           <tbody>
-            <tr><td>증권사 모의투자</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
-            <tr><td>투자 유튜브</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
-            <tr><td>금융교육 퀴즈</td><td class="n">—</td><td class="y">●</td><td class="n">—</td><td class="n">—</td></tr>
+            <tr><td>증권사 모의투자<small>키움 영웅문 등</small></td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+            <tr><td>투자 유튜브 · 토론방</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>
+            <tr><td>금융교육 퀴즈<small>금감원 콘텐츠 등</small></td><td class="n">—</td><td class="y">●</td><td class="n">—</td><td class="n">—</td></tr>
             <tr class="me-row"><td>타임슬립 개미</td><td class="me y">●</td><td class="me y">●</td><td class="me y">●</td><td class="me y">●</td></tr>
           </tbody>
         </table>
@@ -309,7 +310,7 @@
   <section class="slide" id="data" data-title="데이터 신뢰성 · 지속가능성" data-tag="11 · 기능 요구사항 · 데이터 — 신뢰성 · 정확성 · 지속가능성">
     <h2>데이터는 <span class="grad">매주, 검사를 통과해야</span></h2>
     <div class="dpipe">
-      <div class="dp src" data-in="0"><p class="pt">① 원천 <small>hindsight · 매일 수집</small></p>
+      <div class="dp src" data-in="0"><p class="pt">① 원천 <small>유튜브 · 거래소 · 업비트 → hindsight</small></p>
         <ul class="nums"><li title="51개 중 추천 기록이 충분한 채널만 라이벌로"><i>📺</i><span>채널 <small>(라이벌 <span data-b="pack.channels">46</span>)</small></span><b data-b="source.channels">51</b></li><li><i>🎬</i><span>영상</span><b data-b="source.videos">50,019</b></li><li><i>💬</i><span>언급</span><b data-b="source.mentions">55,160</b></li><li><i>📈</i><span>시세(행)</span><b data-b="source.prices">322,794</b></li></ul></div>
       <div class="dp-arrow">→</div>
       <div class="dp" data-in="1"><p class="pt">② 시즌 팩 <small>매주 월 09:00</small></p>
@@ -341,7 +342,7 @@
       <div class="ly-arrow">→</div>
       <div class="ly" data-live="db"><span class="dot"></span><i>🐘</i><b>DB</b><small>Postgres · pgvector</small><em>Supabase</em><span class="live">—</span></div>
       <div class="ly-arrow">→</div>
-      <div class="ly" data-live="ai"><span class="dot"></span><i>✨</i><b>AI</b><small>Gemini</small><em>Gemini</em><span class="live">—</span></div>
+      <div class="ly" data-live="ai"><span class="dot"></span><i>✨</i><b>AI</b><small>범고래 박사 · 코치</small><em>Gemini</em><span class="live">—</span></div>
     </div>
     <div class="ly-sub">
       <div class="ly mini" data-live="data"><span class="dot"></span><i>🗄️</i><b>hindsight → 시즌 팩</b><small>매주 갱신</small><span class="live">—</span></div>
@@ -359,7 +360,7 @@
     <h2><span class="grad">느렸는데, 빨라졌다</span></h2>
     <div class="nfr">
       <div class="card nf hl" data-in="1"><p class="nh">⚡ 속도</p><div class="nbig"><b>18.4 → <span data-b="ask.p50|sec">4.1</span><small>초</small></b><small>AI 답</small></div><ul><li>가벼운 모델 먼저</li><li>생각 단계 최소 · 12초 제한</li><li>3D 방 첫 멈춤 6 → 0.8초</li></ul></div>
-      <div class="card nf" data-in="2"><p class="nh">🧪 신뢰성</p><div class="nbig"><b>41</b><small>자동 테스트</small></div><ul><li>올릴 때마다 CI</li><li>결산 검산</li></ul></div>
+      <div class="card nf" data-in="2"><p class="nh">🧪 신뢰성</p><div class="nbig"><b>44</b><small>자동 테스트</small></div><ul><li>올릴 때마다 CI</li><li>결산 검산</li></ul></div>
       <div class="card nf" data-in="2"><p class="nh">🙂 사용성</p><div class="nbig"><b data-b="ux.modes.daily.rate|pct0">71%</b><small>12주 완주율</small></div><ul><li>서버가 직접 집계</li><li>매주 질문 하나</li></ul></div>
       <div class="card nf" data-in="3"><p class="nh">🔐 보안 · 비용</p><div class="nbig"><b>0<small>원</small></b><small>개인정보도 0</small></div><ul><li>키는 서버에만</li><li>요청 한도 · 보안 헤더</li></ul></div>
     </div>

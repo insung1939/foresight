@@ -209,8 +209,7 @@ def _finish(s: S, r: Run, st: dict) -> dict | None:
             first_id = s.scalar(select(Run.id).where(Run.day == r.day, Run.device == r.device, Run.mode == "daily")
                                 .order_by(Run.created_at, Run.id).limit(1))
             r.ranked = first_id == r.id
-        elif r.mode == "daily":
-            r.ranked = True
+        # 기기 표식이 없는 판은 '첫 판'인지 알 수 없으므로 순위에 올리지 않는다
     return fin
 
 
@@ -255,12 +254,15 @@ def rules_info():
 
 class Skip(BaseModel):
     weeks: int = Field(4, ge=1, le=8)
+    t: int | None = Field(None, ge=0, description="화면이 보고 있는 주차. 서버의 주차와 다르면 409(느린 응답 뒤 다시 눌러 두 번 넘어가는 것 방지)")
 
 
 @app.post("/v1/runs/{rid}/skip", tags=["게임"], summary="빨리 감기: 주문 없이 최대 n주(사건·패닉·끝에서 멈춤)")
 def skip(rid: str, body: Skip, s: S = Depends(db)):
     r = get_run(s, rid)
     st = dict(r.state)
+    if body.t is not None and body.t != st["t"]:
+        raise HTTPException(409, "이미 처리된 주예요. 화면을 새로 고칠게요")
     try:
         weeks = game.play_weeks(st, body.weeks)
     except game.GameError as e:
@@ -416,7 +418,11 @@ def ask(rid: str, body: AskIn, s: S = Depends(db)):
     context = (f"[지금 보고 있는 종목] {focus_code} — 이 종목 자료 {n_focus}건. 이 종목 자료가 없으면 그 사실을 먼저 말하고, 다른 종목 자료는 참고로만.\n"
                if focus_code else "") + "\n".join(c["_line"] for c in cites)
     # 진짜 이름: 이번 판 종목만이 아니라 모든 종목 이름을 막는다(사용자가 짐작한 이름을 되풀이해도 정답 힌트가 되므로)
-    banned = sorted({a["name"] for a in p["assets"][:p["etf"]] if len(a["name"]) >= 2} | {"삼성", "하이닉스", "현대", "카카오", "네이버"})
+    banned = sorted({a["name"] for a in p["assets"][:p["etf"]] if len(a["name"]) >= 2} | {"삼성", "하이닉스", "현대", "카카오", "네이버"}
+                    # 영문 이름으로만 들어 있는 미국 종목·코인의 한글 이름 · 줄임말 · 티커
+                    | {"엔비디아", "테슬라", "애플", "마이크로소프트", "구글", "알파벳", "아마존", "넷플릭스", "팔란티어", "브로드컴", "일라이", "릴리",
+                       "비트코인", "이더리움", "리플", "솔라나", "도지", "삼전", "하닉", "엔솔", "현차",
+                       "NVDA", "TSLA", "AAPL", "MSFT", "GOOGL", "AMZN", "NFLX", "PLTR", "BTC", "XRP"})
     ans: dict
     ok = False
     try:
@@ -589,11 +595,23 @@ def analysis() -> dict:
         b = max(-100, min(300, math.floor(g["ret"] * 100 / 25) * 25))
         hist[b] += 1
     by_market = Counter(a["market"] for a in p["assets"])
+    # 시장별로 따로: 주식 채널은 코스피와, 코인 채널은 비트코인 그냥 들고 있기와 비교한다(코인 채널을 코스피와 비교하면 불공정)
+    g_stock = [g for g in ghosts if g["cat"] != "crypto"]
+    g_coin = [g for g in ghosts if g["cat"] == "crypto"]
+    btc_c = next((a["close"] for a in p["assets"] if a["id"] == "CRYPTO:KRW-BTC"), None)
+    btc = round(btc_c[-1] / btc_c[f0] - 1, 4) if btc_c else None
+    hist_stock = Counter(max(-100, min(300, math.floor(g["ret"] * 100 / 25) * 25)) for g in g_stock)
+    for b in hist:
+        hist_stock.setdefault(b, 0)
     _analysis = {
         "hype": {k: summ(v) for k, v in buckets.items()}, "all": summ(all_next),
         "momentum": {"afterJump": summ(after_jump), "afterDrop": summ(after_drop)},
         "ghosts": {"kospi": kospi, "n": len(ghosts), "beat": sum(1 for g in ghosts if g["ret"] > kospi),
-                   "top": ghosts[:5], "bottom": ghosts[-5:], "hist": sorted(hist.items())},
+                   "top": ghosts[:5], "bottom": ghosts[-5:], "hist": sorted(hist.items()),
+                   "stock": {"n": len(g_stock), "beat": sum(1 for g in g_stock if g["ret"] > kospi),
+                             "plus": sum(1 for g in g_stock if g["ret"] > 0), "hist": sorted(hist_stock.items())},
+                   "crypto": {"n": len(g_coin), "plus": sum(1 for g in g_coin if g["ret"] > 0), "btc": btc,
+                              "beatBtc": sum(1 for g in g_coin if btc is not None and g["ret"] > btc)}},
         # 데이터 갱신 기록·원천 대조(종목 id 는 빼고 숫자만 — 코드네임 보호)
         "updates": {"history": p.get("history", [])[-12:], "verify": {k: (p.get("verify") or {}).get(k) for k in ("n", "ok", "rule")}},
         "pack": {"weeks": n, "playable": n - game.SEASON - f0 - 1, "from": p["weeks"][f0], "to": p["weeks"][-1],
