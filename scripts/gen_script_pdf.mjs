@@ -78,7 +78,7 @@ p { margin: 0 0 4pt; }
 <h1>타임슬립 개미 발표대본 · 1–${NOTES.length}장</h1>
 <p class="sub">2조 · 말 ${dur(total - demo)} + 시연 ${dur(demo)} · 질의응답 5분<br>파란 글씨 [ ]는 동작 지시라 말하지 않는다.</p>
 <ol class="toc">${toc}</ol>
-<p class="tip">발표용 주소(별 무한): foresight-rho-teal.vercel.app/?stars=max<br>시간이 모자라면 5 · 12 · 13장을 첫 문장만, 시연은 랭킹을 건너뛴다.</p>
+<p class="tip">발표용 주소(별 무한): foresight-rho-teal.vercel.app/?stars=max<br>시간이 모자라면 5 · 11 · 12장을 첫 문장만, 시연은 랭킹을 건너뛴다.</p>
 ${pages}
 <section><header><em>Q</em><div><h2>예상 질문과 답</h2><small>${QA.length}개 · 질의응답 5분</small></div></header>${qa}</section>
 </html>`;
