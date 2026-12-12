@@ -200,6 +200,12 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
   const why = held < 0 ? null : canBuy(v, p, a);
   const unit = v.value >= 20_000_000 ? 1_000_000 : 500_000;
   const amounts = [unit, unit * 2].filter((x) => x < p.cash * 0.95); // 버튼은 셋: 50만 · 100만 · 전부
+  // 원하는 만큼: 금액(만 원)을 직접 적어 산다 · 수량(주)을 적어 판다
+  const [man, setMan] = useState("");
+  const [sellN, setSellN] = useState("");
+  const myQty = qtyFor((Number(man) || 0) * 10_000);
+  const mySell = Math.min(held, Number(sellN) || 0);
+  const digits = (x: string, max: number) => x.replace(/[^0-9]/g, "").slice(0, max);
   // 서버와 같은 기준: 지난주 언급 상위 2개(3건 이상) 또는 한 주에 15% 넘게 오른 종목 = 따라 사면 '추격 매수'
   const top2 = [...v.assets].filter((x) => x.k !== v.etf).sort((x, y) => y.hype - x.hype).slice(0, 2);
   const chase = a.sector !== "지수" && held >= 0 && ((top2.some((x) => x.k === a.k) && a.hype >= 3) || a.chg >= 0.15);
@@ -233,6 +239,26 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
               </button>
             </div>
           )}
+          {!why && (
+              <form
+                className="qt-own"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (myQty < 1) return;
+                  onOrder({ k: a.k, q: myQty });
+                  setMan("");
+                }}
+              >
+                <label>
+                  <span className="sr-only">살 금액(만 원)</span>
+                  <input inputMode="numeric" placeholder="원하는 금액" value={man} onChange={(e) => setMan(digits(e.target.value, 6))} />
+                  <span>만 원</span>
+                </label>
+                <button className="qt-btn buy" disabled={myQty < 1}>
+                  {myQty >= 1 ? `${myQty.toLocaleString()}주 사기` : "사기"}
+                </button>
+              </form>
+          )}
           {held > 0 && (
             <>
               <p className="qt-h">
@@ -246,6 +272,24 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
                   전부 팔기
                 </button>
               </div>
+                <form
+                  className="qt-own"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (mySell < 1 || v.skip) return;
+                    onOrder({ k: a.k, q: -mySell });
+                    setSellN("");
+                  }}
+                >
+                  <label>
+                    <span className="sr-only">팔 수량(주)</span>
+                    <input inputMode="numeric" placeholder="원하는 수량" value={sellN} onChange={(e) => setSellN(digits(e.target.value, 9))} />
+                    <span>주</span>
+                  </label>
+                  <button className="qt-btn sell" disabled={mySell < 1 || v.skip}>
+                    {mySell >= 1 ? `${mySell.toLocaleString()}주 팔기` : "팔기"}
+                  </button>
+                </form>
             </>
           )}
         </>
