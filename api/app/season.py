@@ -117,7 +117,7 @@ MISSIONS = {
     "bigwin": {"label": "한 종목으로 +{n}% 찍기", "icon": "🚀", "n": 50, "mid": 25, "short": 15},
     "nopanic": {"label": "패닉셀 없이 거래 5번 이상", "icon": "💪"},
     "saver": {"label": "사건에서 투자금 늘리기 {n}번", "icon": "🐷", "n": 2, "mid": 1, "short": 1},
-    # 버티기: 샀다 팔았다 하지 않고 한 종목을 계속 들고 간다(후기: '몇 주 연속 가지고 있기 같은 미션')
+    # 버티기 미션: 요청을 잘못 이해해 넣었던 것. 새 판에는 뽑지 않고, 이미 이 미션을 받은 판의 판정만 남긴다
     "hold": {"label": "한 종목을 {n}주 연속 가지고 있기", "icon": "🤝", "n": 8, "mid": 4, "short": 3},
 }
 
@@ -292,7 +292,7 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
     if mode == "practice":  # 연습 시즌은 쉬운 사건부터
         deck = [d for d in ["payday", "leading", "bonus", "trip"] if d in EV][:len(cfg["events"])]  # 월급 → 리딩방(제일 기억에 남는 교훈)
     # 연습은 가르칠 것만 고정(나눠 담기 · 멘탈 지키기 · 시장 이기기), 운에 맡긴 미션(한 종목 +15% 등)은 빼고
-    missions = ["spread", "calm", "beat_ix"] if mode == "practice" else rng.sample(list(MISSIONS), 3)
+    missions = ["spread", "calm", "beat_ix"] if mode == "practice" else rng.sample([m for m in MISSIONS if m != "hold"], 3)  # hold 는 뽑지 않는다(이미 받은 판만 판정)
     goal = _rng(f"{seed}|goal").randrange(len(rivals)) if rivals else 0  # 목표 라이벌은 무작위(결과를 보고 고르지 않는다)
     luck = _rng(f"{seed}|{nonce}|luck").sample(list(LUCK), 3)  # 카드 3장(판마다 다르게)
     return {

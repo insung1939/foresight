@@ -388,7 +388,7 @@ export default function Play() {
             <span className="nb-main">{busy === "next" ? "시장이 움직이는 중…" : left === 1 ? "마지막 주 마감 🏁" : "다음 주 ▶"}</span>
             <span className="nb-sub">{nOrders ? `담은 주문 ${nOrders}건 사고팔기` : v.pos.length ? "그대로 들고 가기" : noCash ? "현금으로 버티기" : "아무것도 안 사고 넘기기"}</span>
           </button>
-          {pro && v.mode !== "practice" && (
+          {(
           <button className={`ff-btn ${canSkip ? "" : "soft"}`} onClick={skip} disabled={!!busy} aria-label="주문 없이 4주 빨리 감기" title={nOrders ? "담아 둔 주문이 있으면 빨리 감을 수 없어요" : "4주 그대로 들고 가기"} data-ux="Shortcut · Fast-forward">
             {busy === "skip" ? "⏩…" : "▶▶"}
             <small>4주</small>
