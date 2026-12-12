@@ -653,3 +653,20 @@ def test_check_runs_stay_out_of_play_stats():
     assert client.get("/v1/meta").json()["plays"]["runs"] == before
     assert client.post("/v1/runs", json={"mode": "free"}, headers={"X-Device": "real-phone-1"}).status_code == 200
     assert client.get("/v1/meta").json()["plays"]["runs"] == before + 1
+
+
+def test_hold_mission_counts_consecutive_weeks_and_resets_on_sell():
+    st = season.new_run("free:hold", ["KRX"], "free", "office")
+    st["missions"] = ["hold", "calm", "profit"]
+    k = season.view(st)["assets"][0]["k"]
+    choice = lambda: 1 if st["pending"] is not None else None
+    season.play_turn(st, [{"k": k, "q": 5}], choice())
+    season.play_turn(st, [], choice())
+    hold = lambda: next(m for m in season.missions_of(st) if m["id"] == "hold")
+    assert st["traits"]["hold_max"] == 2 and hold()["state"] == "ing"
+    season.play_turn(st, [{"k": k, "q": -st["pos"][k]["qty"]}], choice())  # 다 팔면 0부터
+    assert st["traits"]["hold"] == {} and st["traits"]["hold_max"] == 2
+    season.play_turn(st, [{"k": k, "q": 5}], choice())
+    for _ in range(3):
+        season.play_turn(st, [], choice())
+    assert st["traits"]["hold_max"] == 4 and hold()["state"] == "done"  # 12주 판: 4주 연속

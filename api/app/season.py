@@ -117,6 +117,8 @@ MISSIONS = {
     "bigwin": {"label": "한 종목으로 +{n}% 찍기", "icon": "🚀", "n": 50, "mid": 25, "short": 15},
     "nopanic": {"label": "패닉셀 없이 거래 5번 이상", "icon": "💪"},
     "saver": {"label": "사건에서 투자금 늘리기 {n}번", "icon": "🐷", "n": 2, "mid": 1, "short": 1},
+    # 버티기: 샀다 팔았다 하지 않고 한 종목을 계속 들고 간다(후기: '몇 주 연속 가지고 있기 같은 미션')
+    "hold": {"label": "한 종목을 {n}주 연속 가지고 있기", "icon": "🤝", "n": 8, "mid": 4, "short": 3},
 }
 
 
@@ -767,6 +769,13 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     tr["min_m"] = min(tr.get("min_m", 100), st["mental"])
     if len(st["pos"]) >= 3:
         tr["spread"] = tr.get("spread", 0) + 1
+    # 한 종목을 몇 주 연속 들고 있었나(공매도는 세지 않는다). 다 팔면 그 종목은 0부터 다시
+    held = {k: n for k, n in tr.get("hold", {}).items() if k in st["pos"] and st["pos"][k]["qty"] > 0}
+    for k, q in st["pos"].items():
+        if q["qty"] > 0:
+            held[k] = held.get(k, 0) + 1
+    tr["hold"] = held
+    tr["hold_max"] = max([tr.get("hold_max", 0), *held.values()])
     for k, q in st["pos"].items():
         tr["max_gain"] = max(tr.get("max_gain", 0.0), gain_of(q, price(st, k, next_w)))
     if st["pos"] and w:
@@ -1020,6 +1029,8 @@ def missions_of(st: dict, board: list | None = None) -> list[dict]:
             state = "fail" if tr["panic"] else ("done" if tr["trades"] >= 5 and end else "fail" if end else "ing")
         elif mid == "saver":
             state = "done" if tr.get("saves", 0) >= n else ("fail" if end else "ing")
+        elif mid == "hold":
+            state = "done" if tr.get("hold_max", 0) >= n else ("fail" if end else "ing")
         out.append({"id": mid, "icon": m["icon"], "label": label, "state": state, **_mission_now(st, mid, n)})
     return out
 
@@ -1040,6 +1051,10 @@ def _mission_now(st: dict, mid: str, n) -> dict:
         return {"now": f"지금 멘탈 {st['mental']} · 가장 낮았을 때 {tr.get('min_m', 100)}", "cur": None, "goal": None}
     if mid == "spread":
         return {"now": f"{tr.get('spread', 0)}주 / {n}주", "cur": tr.get("spread", 0), "goal": n}
+    if mid == "hold":
+        cur = max(tr.get("hold", {}).values(), default=0)
+        best = tr.get("hold_max", 0)
+        return {"now": f"지금 {cur}주째 · 가장 길게 {best}주 / {n}주", "cur": min(best, n), "goal": n}
     if mid == "nofomo":
         return {"now": f"거래 {tr['trades']}번 / 3번 · 추격 매수 {tr['fomo']}번", "cur": min(tr["trades"], 3), "goal": 3}
     if mid == "profit":
