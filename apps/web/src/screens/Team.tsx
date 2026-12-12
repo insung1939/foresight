@@ -373,7 +373,7 @@ hindsight DB ─(읽기만)─▶ build_season.py ─▶ season.json · rag_docs
           <h2 className="sec-title">08 · AI — 범고래 박사(시점 제한 RAG) · 결산 코치</h2>
           <ul className="dots">
             <li>
-              <b>범고래 박사</b> 종목 시트에서 질문 → Gemini 임베딩(gemini-embedding-001, 256차원) → <b>Supabase pgvector</b>에서 &lsquo;이번 판 종목 AND 지금 보이는 주 이하 AND 최근 12주&rsquo; 조건으로 코사인 검색 + 최근성 가산 → Gemini 가 출처 id 를 달아 답(JSON) → 검증 7가지(형식·인용 실재·숫자 출처·권유·진짜 이름·길이·물어본 종목) → 1번 재시도 → 실패하면 검색 결과만
+              <b>범고래 박사</b> 종목 시트에서 질문 → Gemini 임베딩(gemini-embedding-001, 256차원) → <b>Supabase pgvector</b>에서 &lsquo;이번 판 종목 AND 지금 보이는 주 이하 AND 최근 12주&rsquo; 조건으로 코사인 검색 + 최근성 가산 → Gemini 가 출처 id 를 달아 답(JSON) → 검증 8가지(형식·인용 실재·숫자 출처·권유·진짜 이름·길이·물어본 종목·앞날 질문) → 1번 재시도 → 실패하면 검색 결과만
             </li>
             <li>미래 문서는 SQL 단계에서 걸러져 모델에 가지 않는다. 테스트가 매번 확인</li>
             <li>
