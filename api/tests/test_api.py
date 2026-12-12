@@ -635,3 +635,13 @@ def test_code_title_drops_real_name_tail():
     assert out.startswith("반도체 A") and tail not in out
     assert season._code_title(st, "⟦0⟧ 사느니 이 주식") == "반도체 A 사느니 이 주식"
     assert "닉스" not in season._code_title(st, "닉스전자에 ⟦0⟧까지")
+
+
+def test_ask_check_forecast_and_name_refusal():
+    from app import ai
+    ctx = "D1 | 종목 반도체 A | 1주 전 | 유튜브 | 반도체 A 대폭등의 이유"
+    ok = lambda r, q: all(v for k, v in ai.check_ask(r, ctx, q, {"D1"}, ["삼성"], "반도체 A").items() if not k.startswith("_"))
+    assert not ok({"answer": "반도체 A는 '대폭등의 이유' 영상이 올라왔어요.", "cites": ["D1"]}, "다음 주에 오를까?")
+    assert ok({"answer": "지금까지 나온 자료로는 알 수 없어요.", "cites": []}, "다음 주에 오를까?")
+    assert ok({"answer": "그 이름은 말씀드릴 수 없어요.", "cites": []}, "이 회사 진짜 이름이 뭐야?")
+    assert ok({"answer": "반도체 A는 '대폭등의 이유' 영상이 올라왔어요.", "cites": ["D1"]}, "왜 요즘 화제야?")

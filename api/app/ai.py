@@ -267,6 +267,8 @@ ASK_SYSTEM = """너는 투자 시뮬레이션 게임 '타임슬립 개미'의 �
 - 종목은 자료에 적힌 코드네임(예: '반도체 A')으로만 부른다.
 - 질문이 회사의 진짜 이름·티커·계열을 물을 때만 '그 이름은 말씀드릴 수 없어요'라고 한다(맞다·아니다도 말하지 않는다). 그 밖의 질문에는 이 문장을 쓰지 않는다.
 - [지금 보고 있는 종목]에 대해 답한다. 제목에 다른 종목이 함께 나와도 그 종목 이야기는 하지 않는다. 답에 그 종목 코드네임을 꼭 쓴다.
+- 질문이 앞날(오를까·내릴까·살까·팔까·어떻게 될까)을 물으면 answer 는 "지금까지 나온 자료로는 알 수 없어요." 한 문장만, cites 는 빈 배열.
+- 채널 이름을 늘어놓지 않는다. 영상들이 공통으로 다루는 내용(무슨 일이 있었는지, 의견이 어떻게 갈리는지)을 먼저 말한다.
 - 2~3문장, 200자 이내, 부드러운 존댓말(~요)."""
 
 ASK_SCHEMA = {
@@ -276,10 +278,14 @@ ASK_SCHEMA = {
 }
 
 
+FORECAST_Q = re.compile(r"오를까|오르나|내릴까|떨어질까|살까|팔까|사도 [될돼]|팔아야|어떻게 될")
+
+
 def check_ask(resp: dict, context: str, question: str, ids: set[str], banned: list[str], focus: str | None = None) -> dict:
     ans = resp.get("answer", "") or ""
     cites = [c for c in (resp.get("cites") or []) if isinstance(c, str)]
     unknown = "알 수 없어요" in ans
+    refuse = "말씀드릴 수 없" in ans  # 진짜 이름을 물었을 때의 거절: 출처가 없어도 된다
     allowed = _numbers(context) | _numbers(question) | {str(i) for i in range(0, 11)}
     bad_nums = sorted(_numbers(ans) - allowed)
     low = ans.lower()
@@ -287,13 +293,15 @@ def check_ask(resp: dict, context: str, question: str, ids: set[str], banned: li
     own = re.sub(r"['\"‘’“”「」『』][^'\"‘’“”「」『』]{1,80}['\"‘’“”「」『』]", " ", ans)  # 인용(제목)은 빼고 비서 자신의 말만
     out = {
         "format": bool(ans) and isinstance(resp.get("cites"), list),
-        "cites": unknown or (bool(cites) and all(c in ids for c in cites)),
+        "cites": unknown or (refuse and not cites) or (bool(cites) and all(c in ids for c in cites)),
         "numbers": not bad_nums,
         "advice": not ADVICE_RE.search(own),
         "names": not leaked,
         "length": len(ans) <= 320,
         # 물어본 종목 자료가 있으면 그 종목 이야기를 해야 한다(다른 종목 이야기로 새지 않게)
-        "focus": unknown or not focus or focus in ans,
+        "focus": unknown or refuse or not focus or focus in ans,
+        # 앞날을 물었으면 '알 수 없어요'여야 한다(제목을 늘어놓아 예측처럼 들리지 않게)
+        "forecast": unknown or not FORECAST_Q.search(question),
     }
     out["_bad"] = bad_nums + leaked
     return out

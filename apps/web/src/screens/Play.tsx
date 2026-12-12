@@ -441,7 +441,7 @@ export default function Play() {
       />
       <WeekModal week={big?.week ?? null} before={big?.before ?? null} after={big?.after.view ?? null} mile={big?.mile ?? null} onNext={afterBig} />
       <GoalIntro
-        open={!goalSeen && v.t === 0 && v.mode !== "practice" && !v.luckPick && !luckRun && !tour && !isDemo()}
+        open={pro && !goalSeen && v.t === 0 && v.mode !== "practice" && !v.luckPick && !luckRun && !tour && !isDemo()}
         v={v}
         stars={progress().stars}
         onClose={() => {

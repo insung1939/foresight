@@ -10,7 +10,7 @@ import { RoomView } from "../components/Scene";
 import { Delta, Money, Sheet, TopBar, toast } from "../components/ui";
 import { api, useAsync, type ApiError } from "../lib/api";
 import { todayKst, won } from "../lib/format";
-import { ALL_TITLES, charUnlocked, progress, save, unlocked } from "../lib/progress";
+import { ALL_TITLES, charUnlocked, progress, save, starLabel, unlocked } from "../lib/progress";
 import { nextFurniture, unlockedFurniture } from "../lib/room";
 import { go, query } from "../lib/router";
 import { sfx } from "../lib/sfx";
@@ -146,7 +146,7 @@ export default function Home() {
           <div className="hero-room">
             <RoomView char={char} items={items} mood="happy" height={320} outfit={p.outfit} />
             <button className="room-cap" onClick={() => go("/room")} data-ux="Progress · Collection">
-              <span>⭐ {p.stars}</span>
+              <span>⭐ {starLabel(p.stars)}</span>
               <span className="muted small">{nf ? `${nf.stars - p.stars}개 더 모으면 ${nf.icon} ${nf.name}` : "모든 가구를 모았어요!"}</span>
               <span className="link">내 방 →</span>
             </button>

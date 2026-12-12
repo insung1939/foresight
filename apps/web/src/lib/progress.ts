@@ -38,8 +38,34 @@ export const ALL_TITLES: { name: string; icon: string; hint: string; desc: strin
   { name: "패닉셀러", icon: "😱", hint: "멘탈이 바닥나기", desc: "멘탈이 0이 돼서 한꺼번에 다 팔았어요" },
 ];
 
-export function progress(): Progress {
+// 발표용 '전시 모드': 주소에 ?stars=max 를 붙여 열면 이 탭에서만 별이 무한(모든 가구·옷이 보인다).
+// 저장된 기록은 건드리지 않는다. 탭을 닫거나 ?stars=off 로 열면 꺼진다.
+const SHOW_KEY = "ant:showcase";
+try {
+  const q = new URLSearchParams(window.location.search).get("stars") ?? new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("stars");
+  if (q === "max") sessionStorage.setItem(SHOW_KEY, "1");
+  else if (q === "off") sessionStorage.removeItem(SHOW_KEY);
+} catch {
+  /* 저장소를 못 쓰는 브라우저: 전시 모드 없이 그대로 */
+}
+export function showcase(): boolean {
+  try {
+    return sessionStorage.getItem(SHOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+/** 별 개수를 화면에 적을 때: 전시 모드면 ∞ */
+export const starLabel = (n: number) => (showcase() ? "∞" : String(n));
+
+/** 저장된 그대로(별을 더하고 저장할 때는 이걸 쓴다) */
+function stored(): Progress {
   return { ...EMPTY, ...(read<Progress>(KEYS.progress) ?? {}) };
+}
+
+export function progress(): Progress {
+  const p = stored();
+  return showcase() ? { ...p, stars: 9999 } : p;
 }
 
 /** 시장 해금: 국내는 처음부터, 미국은 1판 완주, 코인은 B 등급 이상 */
@@ -51,7 +77,7 @@ export function unlocked(p = progress()): Market[] {
 }
 
 export function save(patch: Partial<Progress>) {
-  write(KEYS.progress, { ...progress(), ...patch });
+  write(KEYS.progress, { ...stored(), ...patch });
 }
 
 /** 내 개미 해금: 큰손은 1판 완주, 코인은 B 등급 이상 */
@@ -63,7 +89,7 @@ export function charUnlocked(id: string, p = progress()): boolean {
 
 /** 결산을 처음 볼 때 한 번 기록. 새로 열린 것들을 돌려준다 */
 export function record(id: string, f: Final): { newTitle: boolean; newMarkets: Market[]; best: boolean; starsBefore: number; starsAfter: number } {
-  const p = progress();
+  const p = stored();
   if (p.seen.includes(id)) return { newTitle: false, newMarkets: [], best: false, starsBefore: p.stars, starsAfter: p.stars };
   const starsBefore = p.stars;
   p.stars += f.stars ?? 0;
@@ -89,7 +115,7 @@ export function record(id: string, f: Final): { newTitle: boolean; newMarkets: M
 
 /** 행운 상자(판이 끝날 때 한 번): 별 +1(65%) · +2(25%) · +3(9%) · +5(1%). 작은 보상 3번 뒤엔 +3 이상 확정(천장) */
 export function openBox(id: string): { stars: number; label: string; rare: boolean } | null {
-  const p = progress();
+  const p = stored();
   if (p.boxes.includes(id)) return null;
   const r = Math.random();
   let stars = r < 0.01 ? 5 : r < 0.1 ? 3 : r < 0.35 ? 2 : 1;
@@ -106,7 +132,7 @@ export const boxOpened = (id: string) => progress().boxes.includes(id);
 /** 중간 상자: 서버가 '넘었다'고 한 수익률 선 중 아직 안 받은 것을 바로 별로 넣는다(같은 판·같은 선은 한 번만) */
 export function claimMiles(runId: string, miles: { at: number; stars: number; hit: boolean }[] | undefined): { at: number[]; stars: number; before: number; after: number } | null {
   if (!miles) return null;
-  const p = progress();
+  const p = stored();
   const fresh = miles.filter((m) => m.hit && !p.miles.includes(`${runId}:${m.at}`));
   if (!fresh.length) return null;
   const before = p.stars;

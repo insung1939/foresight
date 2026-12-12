@@ -14,6 +14,7 @@ hindsight(유튜버 언급 뒤 실제 주가를 모은 서비스)의 데이터�
 | 5주차 발표(아이디어 공유) | https://foresight-rho-teal.vercel.app/deck/index.html (F 전체화면 · P 발표자 화면 · 대본 `docs/script.md`) |
 | 프로토타입 | https://foresight-rho-teal.vercel.app (시연용 바로가기 `/#/demo`) |
 | 팀 페이지 | https://foresight-rho-teal.vercel.app/#/team |
+| 발표용 주소(별 무한 · 모든 가구 보임) | https://foresight-rho-teal.vercel.app/?stars=max (그 탭에서만, 저장 기록은 그대로 · `?stars=off` 로 끔) |
 | 기말 최종 발표 자료 | https://foresight-rho-teal.vercel.app/final/ (P 발표자 화면 · 대본 `docs/final-script.md`) |
 | API 문서(Swagger) | https://foresight-api-yda3.onrender.com/docs |
 | 코드 | https://github.com/insung1939/foresight |
@@ -72,6 +73,6 @@ cd api && ../.venv/bin/uvicorn app.main:app --port 8000 --reload   # Swagger: ht
 cd apps/web && npm run dev                                          # http://localhost:5175
 cd apps/web && npm run dev:lan                                      # 같은 와이파이의 휴대폰에서 http://<이 컴퓨터 IP>:5175
 
-# 테스트 44개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절, 코드네임 뒤 이름 꼬리 지우기)
+# 테스트 45개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절, 코드네임 뒤 이름 꼬리 지우기)
 cd api && ../.venv/bin/python -m pytest -q
 ```

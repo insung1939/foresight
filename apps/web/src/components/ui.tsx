@@ -189,7 +189,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
     <AnimatePresence>
       {open && (
         <div className="sheet-root">
-          <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div className="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} onClick={onClose} />
           <motion.div
             ref={ref}
             className={`sheet ${wide ? "wide" : ""}`}
@@ -199,7 +199,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
             aria-labelledby={titleId}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
+            exit={{ y: "100%", transition: { duration: 0.16, ease: "easeIn" } }}
             transition={{ type: "spring", stiffness: 380, damping: 36 }}
             drag="y"
             dragConstraints={{ top: 0, bottom: 0 }}
@@ -240,7 +240,7 @@ export function Modal({ open, children, label }: { open: boolean; children: Reac
     <AnimatePresence>
       {open && (
         <div className="modal-root">
-          <motion.div className="scrim dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+          <motion.div className="scrim dark" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} />
           <motion.div
             ref={ref}
             className="modal"
@@ -250,7 +250,7 @@ export function Modal({ open, children, label }: { open: boolean; children: Reac
             aria-label={label}
             initial={{ opacity: 0, scale: 0.92, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96 }}
+            exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
             transition={{ type: "spring", stiffness: 300, damping: 26 }}
           >
             {children}

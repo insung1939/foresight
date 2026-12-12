@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Ant, CHAR_META, type CharId } from "../components/Characters";
 import { RoomView } from "../components/Scene";
 import { TopBar } from "../components/ui";
-import { ALL_TITLES, charUnlocked, progress, save } from "../lib/progress";
+import { ALL_TITLES, charUnlocked, progress, save, starLabel } from "../lib/progress";
 import { FURNITURE, OUTFITS, nextFurniture, unlockedFurniture } from "../lib/room";
 import { go } from "../lib/router";
 import { sfx } from "../lib/sfx";
@@ -29,7 +29,7 @@ export default function RoomPage() {
       <main className="page room-page">
         <header className="page-head room-head">
           <div>
-            <p className="eyebrow">⭐ {p.stars} · 가구 {items.length}/{FURNITURE.length}</p>
+            <p className="eyebrow">⭐ {starLabel(p.stars)} · 가구 {items.length}/{FURNITURE.length}</p>
             <h1>🏠 내 방</h1>
           </div>
           <button className="btn primary" onClick={() => go("/")}>

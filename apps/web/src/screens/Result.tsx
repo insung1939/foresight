@@ -7,7 +7,7 @@ import { dateDot, pct, signedWon, won } from "../lib/format";
 import { Ant, Orca, Tuber, type CharId } from "../components/Characters";
 import { RoomView } from "../components/Scene";
 import { Epilogue } from "../components/Story";
-import { boxOpened, openBox, progress, record } from "../lib/progress";
+import { boxOpened, openBox, progress, record, starLabel } from "../lib/progress";
 import { nextFurniture, unlockedFurniture } from "../lib/room";
 import { go, query } from "../lib/router";
 import { sfx } from "../lib/sfx";
@@ -417,7 +417,7 @@ function Body({ f, id }: { f: Final; id: string }) {
         </ul>
         {!demo && (
           <p className="muted small">
-            모은 별 {starsNow}개 · {nextFurniture(starsNow) ? `${nextFurniture(starsNow)!.stars - starsNow}개 더 모으면 ${nextFurniture(starsNow)!.icon} ${nextFurniture(starsNow)!.name}` : "가구를 다 모았어요!"}
+            모은 별 {starLabel(starsNow)}개 · {nextFurniture(starsNow) ? `${nextFurniture(starsNow)!.stars - starsNow}개 더 모으면 ${nextFurniture(starsNow)!.icon} ${nextFurniture(starsNow)!.name}` : "가구를 다 모았어요!"}
           </p>
         )}
         {!demo && <RoomView char={f.char as CharId} items={unlockedFurniture(starsNow)} mood={f.ret > 0 ? "happy" : "calm"} height={220} />}
