@@ -34,7 +34,7 @@ export default function Team() {
           {/* 강의계획서: '별도 슬라이드 없이 팀 프로젝트 페이지로 발표' → 발표는 이 팀 페이지의 발표 모드(같은 서비스 안의 /final/)로 */}
           <div className="team-present">
             <a className="btn primary" href="/final/" data-ux="Primary Action">
-              🎤 발표 모드로 보기 (17장 · 15분)
+              🎤 발표 모드로 보기 (18장 · 15분)
             </a>
             <a className="btn ghost" href="#/team" onClick={(e) => (e.preventDefault(), document.getElementById("team")?.scrollIntoView({ behavior: "smooth" }))}>
               🔗 서비스 · GitHub · Swagger
