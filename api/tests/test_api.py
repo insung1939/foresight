@@ -386,6 +386,8 @@ def test_title_hides_glued_names_products_and_time_clues():
     for w in ("닉스", "일라이", "아이폰", "갤럭시", "트럼프", "계엄"):
         assert w not in out, (w, out)
     assert "미국 제약 A" in out
+    out = season._code_title(st, "(/26, 금) ⟦3⟧ 상장 거래, 도요타 시총 넘본다")
+    assert "/26" not in out and "도요타" not in out and out.startswith("반도체 A"), out
 
 
 def test_advice_check_catches_soft_forms_but_not_ordinary_words():
