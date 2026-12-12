@@ -111,8 +111,11 @@ export interface Stall {
 export function Plaza({ stalls, onOpen, height = 280 }: { stalls: Stall[]; onOpen: (k: string) => void; height?: number }) {
   const top = useMemo(() => [...stalls].sort((a, b) => b.hype - a.hype).slice(0, 7), [stalls]);
   const n = top.length;
+  // 휴대폰처럼 좁은 화면은 가로 시야가 좁아 가장자리 이름표가 잘린다 — 카메라를 뒤로 뺀다
+  const w = typeof window === "undefined" ? 1024 : window.innerWidth;
+  const back = w < 360 ? 1.5 : w < 520 ? 1.3 : 1;
   return (
-    <Stage height={height} camera={[0, 6.5, 8.5]} label={`화제 광장(개미 한 마리 = 언급 1건): ${top.map((s) => `${s.code} 개미 ${s.hype}마리, 지난주 ${s.chg >= 0 ? "상승" : "하락"}`).join(", ")}`}>
+    <Stage height={height} camera={[0, 6.5 * back, 8.5 * back]} label={`화제 광장(개미 한 마리 = 언급 1건): ${top.map((s) => `${s.code} 개미 ${s.hype}마리, 지난주 ${s.chg >= 0 ? "상승" : "하락"}`).join(", ")}`}>
       <Spin speed={0.12}>
         <group position={[0, -1, 0]}>
           <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
