@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session as S
 
 from . import ai as ai_mod
@@ -634,20 +634,25 @@ def analysis() -> dict:
     return _analysis
 
 
+# 점검·부하 시험으로 만든 판(기기 이름이 test- · deploy-check · dev-check 로 시작)은 플레이 통계에서 뺀다
+REAL = or_(Run.device.is_(None), ~(Run.device.like("test-%") | Run.device.like("deploy-check%") | Run.device.like("dev-check%")))
+_TEST_RUNS = select(Run.id).where(~REAL)
+
+
 @app.get("/v1/meta", tags=["데이터"], summary="데이터 출처 규모·화제성 분석·유튜버 고스트 성적·플레이 통계·응답 속도")
 def meta(s: S = Depends(db)):
-    runs = s.scalar(select(func.count()).select_from(Run))
-    done = s.scalar(select(func.count()).select_from(Run).where(Run.done.is_(True)))
-    rets = s.scalars(select(Run.ret).where(Run.done.is_(True))).all()
-    grades = Counter(s.scalars(select(Run.grade).where(Run.done.is_(True))).all())
-    titles = Counter(s.scalars(select(Run.title).where(Run.done.is_(True))).all())
-    turns = Counter(s.scalars(select(Run.turn)).all())
+    runs = s.scalar(select(func.count()).select_from(Run).where(REAL))
+    done = s.scalar(select(func.count()).select_from(Run).where(Run.done.is_(True), REAL))
+    rets = s.scalars(select(Run.ret).where(Run.done.is_(True), REAL)).all()
+    grades = Counter(s.scalars(select(Run.grade).where(Run.done.is_(True), REAL)).all())
+    titles = Counter(s.scalars(select(Run.title).where(Run.done.is_(True), REAL)).all())
+    turns = Counter(s.scalars(select(Run.turn).where(REAL)).all())
     reach = [sum(c for t, c in turns.items() if t >= k) for k in (1, 3, 6, 9, 12)]
-    coach_rows = s.execute(select(AiLog.ok, AiLog.latency_ms).where(AiLog.kind == "coach")).all()
-    ask_all = s.execute(select(AiLog.ok, AiLog.latency_ms, AiLog.attempts).where(AiLog.kind == "ask").order_by(AiLog.id.desc())).all()
+    coach_rows = s.execute(select(AiLog.ok, AiLog.latency_ms).where(AiLog.kind == "coach", AiLog.run_id.not_in(_TEST_RUNS))).all()
+    ask_all = s.execute(select(AiLog.ok, AiLog.latency_ms, AiLog.attempts).where(AiLog.kind == "ask", AiLog.run_id.not_in(_TEST_RUNS)).order_by(AiLog.id.desc())).all()
     ask_rows = ask_all[:50]  # 최근 50번(최적화 전 기록과 섞이지 않게)
     fin_rows = s.execute(select(Run.ret, Run.fomo, Run.beat_yt, Run.beat_ix, Run.char, Run.trades)
-                         .where(Run.done.is_(True), Run.fomo.is_not(None), Run.mode != "practice")).all()
+                         .where(Run.done.is_(True), Run.fomo.is_not(None), Run.mode != "practice", REAL)).all()
     fomo_b: dict[str, list[float]] = {"0번": [], "1~2번": [], "3번 이상": []}
     by_char: dict[str, list[float]] = {}
     for ret, fomo, _, _, ch, _ in fin_rows:
@@ -680,7 +685,7 @@ def _ux(s: S) -> dict:
     """사용성·신뢰성 지표: 모드별 완주율·한 판 걸린 시간(중앙값)·지난 7일 화면 오류.
     진행 중일 수 있는 최근 1시간 판은 완주율 분모에서 뺀다."""
     cutoff = now() - timedelta(hours=1)
-    rows = s.execute(select(Run.mode, Run.done, Run.created_at, Run.finished_at).where(Run.created_at < cutoff)).all()
+    rows = s.execute(select(Run.mode, Run.done, Run.created_at, Run.finished_at).where(Run.created_at < cutoff, REAL)).all()
     by: dict[str, dict] = {}
     for mode, done_, c, f in rows:
         b = by.setdefault(mode or "free", {"n": 0, "done": 0, "mins": []})
@@ -697,5 +702,5 @@ def _ux(s: S) -> dict:
                  "minutes": round(statistics.median(b["mins"]), 1) if b["mins"] else None} for k, b in by.items()}
     week = now() - timedelta(days=7)
     errs = s.scalar(select(func.count()).select_from(ClientErr).where(ClientErr.at >= week)) or 0
-    turns = s.scalar(select(func.coalesce(func.sum(Run.turn), 0)).where(Run.updated_at >= week)) or 0
+    turns = s.scalar(select(func.coalesce(func.sum(Run.turn), 0)).where(Run.updated_at >= week, REAL)) or 0
     return {"modes": modes, "errors7d": errs, "turns7d": int(turns)}

@@ -645,3 +645,11 @@ def test_ask_check_forecast_and_name_refusal():
     assert ok({"answer": "지금까지 나온 자료로는 알 수 없어요.", "cites": []}, "다음 주에 오를까?")
     assert ok({"answer": "그 이름은 말씀드릴 수 없어요.", "cites": []}, "이 회사 진짜 이름이 뭐야?")
     assert ok({"answer": "반도체 A는 '대폭등의 이유' 영상이 올라왔어요.", "cites": ["D1"]}, "왜 요즘 화제야?")
+
+
+def test_check_runs_stay_out_of_play_stats():
+    before = client.get("/v1/meta").json()["plays"]["runs"]
+    assert client.post("/v1/runs", json={"mode": "free"}, headers={"X-Device": "test-load-1"}).status_code == 200
+    assert client.get("/v1/meta").json()["plays"]["runs"] == before
+    assert client.post("/v1/runs", json={"mode": "free"}, headers={"X-Device": "real-phone-1"}).status_code == 200
+    assert client.get("/v1/meta").json()["plays"]["runs"] == before + 1
