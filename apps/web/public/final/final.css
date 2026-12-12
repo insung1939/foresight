@@ -405,3 +405,6 @@ html:not(.stack) .nf, html:not(.stack) .resx .card { padding-block: 34px; }
 .stack .toc em { font-size: 20px; }
 .stack .toc span { grid-column: 2; font-size: 14px; }
 .stack .toc small { display: none; }
+
+/* 휴대폰 틀의 노치가 앱 머리줄(내 자산)을 가려서 뺐다 */
+.frame::before { display: none; }
