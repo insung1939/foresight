@@ -13,7 +13,7 @@ export default function Demo() {
     if (started) return;
     started = true;
     api
-      .newRun("practice", undefined, null, "office")
+      .newRun("practice", undefined, null, "office", undefined, "dev-check-demo") // 발표 자료를 열 때마다 생기는 판이라 완주율 통계에서 뺀다
       .then((r) => {
         sessionStorage.setItem("ant:demo", r.id);
         go("/play", { demo: "1" });

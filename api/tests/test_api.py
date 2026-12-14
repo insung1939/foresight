@@ -650,6 +650,7 @@ def test_ask_check_forecast_and_name_refusal():
 def test_check_runs_stay_out_of_play_stats():
     before = client.get("/v1/meta").json()["plays"]["runs"]
     assert client.post("/v1/runs", json={"mode": "free"}, headers={"X-Device": "test-load-1"}).status_code == 200
+    assert client.post("/v1/runs", json={"mode": "practice"}, headers={"X-Device": "dev-check-demo"}).status_code == 200  # 발표 자료 시연 판
     assert client.get("/v1/meta").json()["plays"]["runs"] == before
     assert client.post("/v1/runs", json={"mode": "free"}, headers={"X-Device": "real-phone-1"}).status_code == 200
     assert client.get("/v1/meta").json()["plays"]["runs"] == before + 1

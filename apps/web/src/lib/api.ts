@@ -41,7 +41,7 @@ export interface Health {
 const RETRY_STATUS = new Set([502, 503, 504]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function call<T>(path: string, init?: { method?: string; body?: unknown; timeout?: number }): Promise<T> {
+async function call<T>(path: string, init?: { method?: string; body?: unknown; timeout?: number; device?: string }): Promise<T> {
   const get = (init?.method ?? "GET") === "GET";
   for (let i = 0; ; i++) {
     try {
@@ -55,14 +55,14 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown; t
   }
 }
 
-async function once<T>(path: string, init?: { method?: string; body?: unknown; timeout?: number }): Promise<T> {
+async function once<T>(path: string, init?: { method?: string; body?: unknown; timeout?: number; device?: string }): Promise<T> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) throw new ApiError("offline", "인터넷 연결이 끊겨 있어요.");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), init?.timeout ?? TIMEOUT_MS);
   try {
     const res = await fetch(`${BASE}${path}`, {
       method: init?.method ?? "GET",
-      headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), "X-Device": deviceId() },
+      headers: { ...(init?.body ? { "Content-Type": "application/json" } : {}), "X-Device": init?.device ?? deviceId() },
       body: init?.body ? JSON.stringify(init.body) : undefined,
       signal: ctrl.signal,
     });
@@ -89,8 +89,8 @@ async function once<T>(path: string, init?: { method?: string; body?: unknown; t
 }
 
 export const api = {
-  newRun: (mode: Mode, markets?: Market[], nickname?: string | null, char = "office", weeks?: number) =>
-    call<RunOut>("/v1/runs", { method: "POST", body: { mode, markets: markets ?? null, nickname: nickname || null, char, weeks: weeks ?? null } }),
+  newRun: (mode: Mode, markets?: Market[], nickname?: string | null, char = "office", weeks?: number, device?: string) =>
+    call<RunOut>("/v1/runs", { method: "POST", device, body: { mode, markets: markets ?? null, nickname: nickname || null, char, weeks: weeks ?? null } }),
   skip: (id: string, weeks = 4, t?: number) => call<RunOut>(`/v1/runs/${id}/skip`, { method: "POST", body: { weeks, t } }),
   ask: (id: string, question: string, k?: string) => call<AskOut>(`/v1/runs/${id}/ask`, { method: "POST", body: { question, k: k ?? null }, timeout: 60_000 }),
   vote: (logId: number, vote: 1 | -1) => call<{ ok: boolean }>(`/v1/ai/${logId}/feedback`, { method: "POST", body: { vote } }),
