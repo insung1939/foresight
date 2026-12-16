@@ -56,12 +56,13 @@ def db():
 
 
 # 견고함: DB 가 잠깐 끊겨도 500 대신 '잠시 뒤 다시'(503 + Retry-After). 화면은 이 응답을 받으면 자동으로 다시 시도한다
-from sqlalchemy.exc import OperationalError, DBAPIError  # noqa: E402
+from sqlalchemy.exc import DBAPIError, OperationalError, TimeoutError as PoolTimeout  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 
 
 @app.exception_handler(OperationalError)
 @app.exception_handler(DBAPIError)
+@app.exception_handler(PoolTimeout)  # 한꺼번에 몰려 연결이 모자랄 때도 500 대신 잠시 뒤 다시
 async def db_down(_req: Request, _e: Exception):
     return JSONResponse({"detail": "저장소에 잠깐 연결이 안 돼요. 잠시 뒤 다시 해 주세요(진행은 저장돼 있어요)."}, status_code=503, headers={"Retry-After": "5"})
 
@@ -205,8 +206,10 @@ def _finish(s: S, r: Run, st: dict) -> dict | None:
         r.beat_yt = sum(1 for b in fin["board"] if b["who"] == "yt" and b["ret"] < fin["ret"])
         r.beat_ix = fin["ret"] > next(b["ret"] for b in fin["board"] if b["who"] == "index")
         if r.mode == "daily" and r.device:
-            # 그날 그 기기가 '처음 시작한' 판만 순위에 오른다(끝까지 본 뒤 새 판으로 다시 도전해 미래를 알고 오르는 것 방지)
-            first_id = s.scalar(select(Run.id).where(Run.day == r.day, Run.device == r.device, Run.mode == "daily")
+            # 그날 그 기기가 '처음 진행한' 판만 순위에 오른다(끝까지 본 뒤 새 판으로 다시 도전해 미래를 알고 오르는 것 방지).
+            # 한 주도 넘기지 않고 닫은 판은 아직 아무 미래도 못 봤으니 세지 않는다
+            first_id = s.scalar(select(Run.id).where(Run.day == r.day, Run.device == r.device, Run.mode == "daily",
+                                                     or_(Run.turn > 0, Run.id == r.id))
                                 .order_by(Run.created_at, Run.id).limit(1))
             r.ranked = first_id == r.id
         # 기기 표식이 없는 판은 '첫 판'인지 알 수 없으므로 순위에 올리지 않는다
@@ -352,6 +355,7 @@ def coach(rid: str, s: S = Depends(db)):
         return r.coach
     fin = game.final(r.state)
     summary = coach_summary(r.state, fin)
+    s.commit()  # AI 를 기다리는 동안 DB 연결을 붙잡지 않는다(여럿이 동시에 물으면 연결이 모자라 게임까지 멈췄다)
     t0 = time.perf_counter()
     try:
         resp, chk, usage, _ = ai_mod.coach(summary)
@@ -391,6 +395,7 @@ def ask(rid: str, body: AskIn, s: S = Depends(db)):
         raise HTTPException(409, f"이번 시즌 질문 {game._ask_limit(st)}번을 다 썼어요")
     if not rag.index.ready:
         raise HTTPException(503, "개미 비서가 아직 준비 중이에요")
+    s.commit()  # AI 를 기다리는 동안 DB 연결을 붙잡지 않는다
     p = game.pack.load()
     wmax = st["s"] + st["t"] - 1
     pool = {a["i"]: str(k) for k, a in enumerate(st["assets"])}
@@ -436,7 +441,7 @@ def ask(rid: str, body: AskIn, s: S = Depends(db)):
                     checks={k: v for k, v in chk.items() if not k.startswith("_")}, answer=resp["answer"],
                     latency_ms=int((time.perf_counter() - t0) * 1000), tokens_in=usage.tokens_in, tokens_out=usage.tokens_out, model=ans["model"])
         s.add(row)
-        s.flush()
+        s.commit()
         ans["logId"] = row.id
     except (ai_mod.LLMUnavailable, ValueError) as e:
         reason = getattr(e, "kind", "check") if isinstance(e, ai_mod.LLMUnavailable) else ("empty" if not cites else "check")
@@ -448,6 +453,10 @@ def ask(rid: str, body: AskIn, s: S = Depends(db)):
         s.add(AiLog(run_id=rid, kind="ask", question=body.question, ok=False, docs=len(cites),
                     checks={"error": type(e).__name__, "detail": str(e)[:200]}, latency_ms=int((time.perf_counter() - t0) * 1000), model=ai_mod.model_name()))
     if ok:
+        # 답을 기다리는 사이에 한 주가 지났을 수 있다 → 지금 저장된 판을 다시 읽어 질문 횟수만 올린다(옛 상태로 덮어쓰지 않게)
+        s.refresh(r)
+        game.pack.relink(r.state)
+        st = dict(r.state)
         st["asks"] = st.get("asks", 0) + 1
         r.state = st
     s.commit()

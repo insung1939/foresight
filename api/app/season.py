@@ -303,7 +303,7 @@ def new_run(seed: str, markets: list[str] | None = None, mode: str = "free", cha
         "hist": [], "traits": {"trades": 0, "fomo": 0, "panic": 0, "cut": 0, "take": 0, "chase_coin": 0, "shorts": 0, "margin": 0,
                                "hold_weeks": 0, "cash_ratio": 0.0, "max_w": 0.0, "events": [],
                                "min_m": ch["mental"], "spread": 0, "max_gain": 0.0, "saves": 0},
-        "done": False, "skip": False, "pending": None, "nonce": nonce,
+        "done": False, "skip": False, "pending": None, "nonce": nonce, "ledger": [["d", ch["cash"]]],
         "luckCards": [] if mode == "practice" else luck, "luck": None,  # 첫 판(연습)엔 행운 카드 없이 — 팝업을 줄인다 "rules": {}, "chase": {},
     }
 
@@ -341,6 +341,7 @@ def pick_luck(st: dict, idx: int) -> dict:
     if lid == "seed":
         st["cash"] += 3_000_000
         st["deposits"] += 3_000_000
+        _log(st, "d", 3_000_000)
     return {"id": lid, **LUCK[lid], "others": [{"id": x, **LUCK[x]} for x in st["luckCards"] if x != lid]}
 
 
@@ -462,6 +463,13 @@ class GameError(ValueError):
     pass
 
 
+def _log(st: dict, *row) -> None:
+    """거래 장부(검산용): ["t", 종목, 수량(+사기 −팔기), 가격 주, 수수료율] · ["d", 들어온 돈] · ["w"] 한 주 마감.
+    장부가 없는 옛 판은 적지 않는다(중간부터 적으면 처음부터 다시 셀 수 없다)"""
+    if "ledger" in st:
+        st["ledger"].append(list(row))
+
+
 def _buy(st: dict, key: str, qty: int, week: int, note: list, auto: bool = False) -> None:
     meta, a = _a(st, key)
     if a["market"] not in st["markets"]:
@@ -491,6 +499,7 @@ def _buy(st: dict, key: str, qty: int, week: int, note: list, auto: bool = False
     pos["cost"] = (pos["cost"] * pos["qty"] + qty * px) / (pos["qty"] + qty)
     pos["qty"] += qty
     st["cash"] -= cost
+    _log(st, "t", key, qty, week, fee)
     st["traits"]["trades"] += 1
     note.append({"k": key, "q": qty, "px": round(px, 2), "auto": auto})
 
@@ -502,10 +511,12 @@ def _cover(st: dict, key: str, qty: int, week: int, note: list, rule: str | None
     if qty <= 0:
         return
     px = price(st, key, week)
-    cost = qty * px * (1 + _fee(st, a["market"], 0))
+    fee = _fee(st, a["market"], 0)
+    cost = qty * px * (1 + fee)
     if cost > st["cash"] + 1 and not rule:
         raise GameError("공매도를 갚을 현금이 부족해요")
     st["cash"] -= cost
+    _log(st, "t", key, qty, week, fee)
     gain = gain_of(pos, px)
     tr = st["traits"]
     tr["trades"] += 1
@@ -534,7 +545,9 @@ def _short(st: dict, key: str, qty: int, week: int, note: list) -> None:
     px = price(st, key, week)
     if short_used(st, week) + qty * px > SHORT_CAP * value(st, week) + 1:
         raise GameError(f"공매도는 총자산의 {int(SHORT_CAP * 100)}%까지만 할 수 있어요")
-    st["cash"] += qty * px * (1 - _fee(st, a["market"], 1))
+    fee = _fee(st, a["market"], 1)
+    st["cash"] += qty * px * (1 - fee)
+    _log(st, "t", key, -qty, week, fee)
     pos = st["pos"].setdefault(key, {"qty": 0, "cost": 0.0, "since": st["t"]})
     pos["cost"] = (pos["cost"] * -pos["qty"] + qty * px) / (-pos["qty"] + qty)
     pos["qty"] -= qty
@@ -566,7 +579,9 @@ def _sell(st: dict, key: str, qty: int, week: int, note: list) -> None:
         raise GameError("가진 수량보다 많이 팔 수 없어요")
     qty = min(qty, pos["qty"])
     px = price(st, key, week)
-    st["cash"] += qty * px * (1 - _fee(st, a["market"], 1))
+    fee = _fee(st, a["market"], 1)
+    st["cash"] += qty * px * (1 - fee)
+    _log(st, "t", key, -qty, week, fee)
     gain = px / pos["cost"] - 1
     tr = st["traits"]
     tr["trades"] += 1
@@ -590,9 +605,12 @@ def _apply_event(st: dict, choice: int, week: int, note: list) -> dict:
     if fx.get("cash"):
         fx["cash"] = fx["cash"] * _char(st).get("event_x", 1)
     v = value(st, week)
+    # 사건의 자동 매매 수수료도 이번 주 수익률에 잡히게, 답하기 전 자산을 적어 둔다(play_turn 이 분모로 쓴다)
+    st["pre"] = [v, st["deposits"]]
     st["cash"] += fx.get("cash", 0)
     if fx.get("cash", 0):
         st["deposits"] += fx["cash"]  # 사건으로 쓴 돈(−)도 '넣은 돈'에서 뺀다 → 최종 자산 − 넣은 돈 = 투자로 번 돈
+        _log(st, "d", fx["cash"])
     if fx.get("cash", 0) > 0:
         st["traits"]["saves"] = st["traits"].get("saves", 0) + 1
     st["mental"] = max(0, min(100, st["mental"] + fx.get("mental", 0)))
@@ -623,7 +641,10 @@ def _apply_event(st: dict, choice: int, week: int, note: list) -> dict:
         k = max(longs(st), key=lambda k: st["pos"][k]["qty"] * price(st, k, week))
         need = math.ceil(-st["cash"] / price(st, k, week) / 0.99)
         _sell(st, k, min(need, st["pos"][k]["qty"]), week, note)
-    st["cash"] = max(st["cash"], 0)
+    if st["cash"] < 0:  # 다 팔아도 모자라면 낼 수 있는 만큼만 낸 것 → '넣은 돈'도 실제로 낸 만큼만 줄인다
+        st["deposits"] -= st["cash"]
+        _log(st, "d", -st["cash"])
+        st["cash"] = 0
     st["traits"]["events"].append([eid, choice])
     st["pending"] = None
     return {"id": eid, "choice": choice}
@@ -648,11 +669,11 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     note: list = []
     event = None
     # 수익률의 분모: 주문 전 자산 + 이번 턴에 들어오고 나간 돈(사건의 월급·지출). 수수료는 여기서 빠지지 않으니 수익률에 그대로 잡힌다
-    v0, dep0 = value(st, trade_w), st["deposits"]
     if st["pending"] is not None:
         if choice is None:
             raise GameError("이번 주 사건에 먼저 답해 주세요")
         event = _apply_event(st, choice, trade_w, note)
+    v0, dep0 = st.get("pre") or (value(st, trade_w), st["deposits"])
     if st["skip"] and orders:
         raise GameError("이번 주는 거래할 수 없어요")
     if len(orders) > 20:
@@ -704,7 +725,6 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     for k in margin:
         _close(st, k, next_w, note, rule="margin")
         st["traits"]["margin"] = st["traits"].get("margin", 0) + 1
-    st["twr"] *= 1 + r
     n_trades = len([x for x in note if not x.get("auto")])
     dm, why = 0, []
     # 추격 매수는 '산 순간'이 아니라 '물렸을 때' 아프다(벌면 벌점 없음)
@@ -763,7 +783,13 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
         st["mental"] = 20
 
     # 기록
-    w = after if not (panic or margin) else value(st, next_w)  # 강제 청산 수수료까지 뺀 값(검산: 현금 + 보유 평가액과 같아야 한다)
+    if panic or margin:  # 강제 청산 수수료도 자산과 수익률에 똑같이 잡는다
+        after = value(st, next_w)
+        r = after / before - 1 if before > 0 else 0.0
+    w = after
+    st["twr"] *= 1 + r
+    _log(st, "w")
+    st.pop("pre", None)
     tr = st["traits"]
     tr["cash_ratio"] += min(1.0, max(0.0, st["cash"] / w)) if w else 1
     tr["min_m"] = min(tr.get("min_m", 100), st["mental"])
@@ -803,6 +829,7 @@ def play_turn(st: dict, orders: list[dict], choice: int | None = None) -> dict:
     if salary and not st["done"] and st["t"] % 4 == 0 and st["t"] < slen(st):
         st["cash"] += salary
         st["deposits"] += salary
+        _log(st, "d", salary)
         week["salary"] = salary
     ets = st.get("eventTurns", [3, 7, 11, 15, 19, 23])  # 옛 26주 판
     if st["t"] >= slen(st):
@@ -850,6 +877,7 @@ def _weekly_luck(st: dict, t: int) -> dict | None:
     if st.get("luck") == "golden" and rng.random() < 0.20:
         st["cash"] += 500_000
         st["deposits"] += 500_000
+        _log(st, "d", 500_000)
         return {"icon": "🐜", "text": "황금 개미가 +50만 원을 물어 왔어요!", "cash": 500_000}
     roll = rng.random()
     if roll < LUCK_BASE:
@@ -858,6 +886,7 @@ def _weekly_luck(st: dict, t: int) -> dict | None:
             amt = rng.choice([100_000, 200_000, 300_000, 500_000])
             st["cash"] += amt
             st["deposits"] += amt
+            _log(st, "d", amt)
             text = rng.choice(["길에서 주운 복권이 당첨됐어요", "중고거래로 안 쓰던 물건을 팔았어요", "회사 경품 추첨에 당첨됐어요", "잊고 있던 적금 이자가 들어왔어요"])
             return {"icon": "🍀", "text": f"{text} +{amt // 10_000}만 원", "cash": amt}
         st["mental"] = min(100, st["mental"] + 10)
@@ -1082,7 +1111,7 @@ def title_of(st: dict) -> dict:
         (trades_per >= 3, "단타의 민족", "⚡", "한 주에 세 번 넘게 사고팔았어요. 수수료와 멘탈이 같이 닳아요."),
         (tr.get("margin", 0) >= 1, "곰의 눈물", "🐻", "공매도한 종목이 크게 올라 강제로 갚았어요. 공매도는 손실에 끝이 없어요."),
         (tr.get("shorts", 0) >= 3 and ret > 0, "공매도 사냥꾼", "🐻", "떨어질 종목에 걸어서 벌었어요. 하락장에서도 길이 있어요."),
-        (tr["trades"] <= 4 and ret > 0, "존버의 신", "🗿", "거의 건드리지 않고 버텨서 이겼어요."),
+        (tr["trades"] <= 4 and ret > 0, "존버의 신", "🗿", "거의 건드리지 않고 끝까지 들고 버텨서 벌었어요."),
         (tr["trades"] <= 4, "방치형 개미", "💤", "거의 거래하지 않았어요. 버티기와 방치는 한 끗 차이예요."),
         (conc >= 0.7, "몰빵러", "🎯", "한 종목 비중이 70%를 넘는 날이 많았어요."),
         (cash_ratio >= 0.6, "현금 수호자", "🛡️", "현금을 60% 넘게 들고 있었어요. 잃지 않았지만 기회도 적었어요."),
@@ -1115,10 +1144,41 @@ def grade_of(ret: float, rank: int) -> str:
     return "F"
 
 
+def _replay(st: dict) -> dict:
+    """거래 장부를 첫 주부터 다시 계산한다. 게임이 저장해 둔 현금·보유·수익률은 쓰지 않고 장부와 원래 주가만 본다"""
+    cash, held, flow, prev, twr = 0.0, {}, 0.0, 0.0, 1.0
+    values: list[float] = []
+    for row in st["ledger"]:
+        if row[0] == "d":
+            cash += row[1]
+            flow += row[1]
+        elif row[0] == "t":
+            _, k, q, week, fee = row
+            amount = q * price(st, k, week)
+            cash -= amount + abs(amount) * fee
+            held[k] = held.get(k, 0) + q
+        else:  # 한 주 마감: 이번 주 값 ÷ (지난주 값 + 그 사이 들어온 돈)
+            v = cash + sum(q * price(st, k, st["s"] + len(values)) for k, q in held.items() if q)
+            base = prev + flow
+            twr *= v / base if base > 0 else 1.0
+            values.append(v)
+            prev, flow = v, 0.0
+    return {"values": values, "twr": twr, "trades": sum(1 for x in st["ledger"] if x[0] == "t")}
+
+
 def audit(st: dict) -> dict:
-    """검산: 결산 숫자를 '다른 길'로 한 번 더 계산해 맞는지 본다(화면·AI 코치에 나가기 전).
-    ① 수익률 = 주별 수익률을 이어 곱한 값  ② 최종 자산 = 현금 + 보유 수량 × 마지막 주 종가  ③ 번 돈 = 최종 자산 − 넣은 돈"""
+    """검산: 거래 장부를 처음부터 다시 계산해 매주 자산·최종 자산·수익률이 게임이 낸 값과 같은지 본다.
+    장부가 없는 옛 판은 저장한 값끼리만 맞춰 본다(주별 수익률 곱 = 수익률, 현금 + 보유 평가액 = 최종 자산)."""
     hist = st["hist"]
+    if hist and "ledger" in st:
+        rp, shown = _replay(st), hist[-1]["v"]
+        weeks_ok = len(rp["values"]) == len(hist) and all(abs(a - h["v"]) <= max(2, abs(h["v"]) * 1e-6) for a, h in zip(rp["values"], hist))
+        ret_ok = abs(rp["twr"] - st["twr"]) <= 1e-6 * max(1.0, abs(st["twr"]))
+        return {
+            "ret": {"shown": round(st["twr"] - 1, 5), "recalc": round(rp["twr"] - 1, 5), "ok": ret_ok},
+            "value": {"shown": shown, "recalc": round(rp["values"][-1]) if rp["values"] else 0, "ok": weeks_ok},
+            "profit": round(shown - st["deposits"]), "trades": rp["trades"], "ok": ret_ok and weeks_ok,
+        }
     chained = 1.0
     for h in hist:
         chained *= 1 + h["r"]

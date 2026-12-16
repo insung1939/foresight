@@ -671,3 +671,86 @@ def test_hold_mission_counts_consecutive_weeks_and_resets_on_sell():
     for _ in range(3):
         season.play_turn(st, [], choice())
     assert st["traits"]["hold_max"] == 4 and hold()["state"] == "done"  # 12주 판: 4주 연속
+
+
+def test_audit_replays_the_ledger_and_catches_tampering():
+    """검산은 저장한 값끼리가 아니라 거래 장부를 처음부터 다시 계산한다: 사건·공매도·규칙·패닉·행운이 섞여도 맞고, 값이 바뀌면 잡는다"""
+    rng = random.Random(7)
+    kinds = set()
+    for i in range(120):
+        char = rng.choice(list(season.CHARS))
+        st = season.new_run(f"free:ledger{i}", None, rng.choice(["free", "daily", "practice"]), char, nonce=str(i))
+        if st["luckCards"]:
+            season.pick_luck(st, rng.randrange(3))
+        season.set_rules(st, {k: rng.random() < 0.4 for k in season.RULES})
+        while not st["done"]:
+            if st["pending"] is not None and rng.random() < 0.7:  # 화면처럼 먼저 답하기 · 나머지는 턴과 함께
+                season.choose(st, rng.randrange(2))
+            if rng.random() < 0.05:
+                st["mental"] = 1
+            orders = []
+            for _ in range(rng.randint(0, 3)):
+                a = rng.choice(season.view(st)["assets"])
+                have = st["pos"].get(a["k"], {"qty": 0})["qty"]
+                n = max(1, int(st["cash"] * rng.random() * 0.5 / a["price"]))
+                orders.append({"k": a["k"], "q": -have} if have > 0 and rng.random() < 0.5 else {"k": a["k"], "q": -n, "s": True} if have <= 0 and rng.random() < 0.3 else {"k": a["k"], "q": n})
+            ch = 0 if st["pending"] is not None else None
+            try:
+                wk = season.play_turn(st, orders if not st["skip"] else [], ch)
+            except season.GameError:
+                wk = season.play_turn(st, [], 0 if st["pending"] is not None else None)
+            kinds |= {t.get("rule") or ("short" if t.get("short") else "auto" if t.get("auto") else "me") for t in wk["trades"]}
+        au = season.final(st)["audit"]
+        assert au["ok"], (i, au)
+    assert {"me", "short", "panic", "stop", "take"} <= kinds, kinds
+    bad = json.loads(json.dumps(st))
+    bad["twr"] *= 1.01
+    assert not season.audit(bad)["ok"]
+    bad = json.loads(json.dumps(st))
+    bad["hist"][2]["v"] += 10_000
+    assert not season.audit(bad)["ok"]
+    old = json.loads(json.dumps(st))  # 장부가 없는 옛 판도 결산이 열린다
+    del old["ledger"]
+    assert "ok" in season.audit(old)
+
+
+def test_daily_restart_before_first_week_still_ranks():
+    h = {"X-Device": "dev-restart"}
+    new = lambda: client.post("/v1/runs", json={"mode": "daily"}, headers=h).json()["id"]  # noqa: E731
+    from app.db import Run, Session
+
+    new()  # 한 주도 안 하고 닫은 판
+    second = new()
+    play(second, lambda v: [])
+    third = new()
+    play(third, lambda v: [])
+    with Session() as s:
+        assert s.get(Run, second).ranked and not s.get(Run, third).ranked
+
+
+def test_ask_releases_connection_and_keeps_newer_state(monkeypatch):
+    """박사가 답하는 사이에 다음 주로 넘어가도 진행이 되돌아가지 않고, 기다리는 동안 DB 연결을 잡고 있지 않는다"""
+    from app import main
+    from app.db import Run, Session, engine
+
+    rid = client.post("/v1/runs", json={"mode": "free"}).json()["id"]
+    seen = {}
+
+    def slow(*a, **k):
+        seen["out"] = engine.pool.checkedout() if hasattr(engine.pool, "checkedout") else 0
+        with Session() as s:  # 그 사이 다른 요청이 한 주를 넘겼다
+            run = s.get(Run, rid)
+            st = json.loads(json.dumps(run.state))
+            season.play_turn(st, [])
+            run.state, run.turn = st, st["t"]
+            s.commit()
+        return {"answer": "지금까지 나온 자료로는 알 수 없어요.", "cites": []}, {}, ai.Usage(), 1
+
+    monkeypatch.setattr(main.ai_mod, "ask", slow)
+    monkeypatch.setattr(main.rag, "embed_query", lambda *a: (_ for _ in ()).throw(RuntimeError()))
+    r = client.post(f"/v1/runs/{rid}/ask", json={"question": "다음 주에 오를까?"})
+    if r.status_code == 503 or "out" not in seen:
+        pytest.skip("검색 색인 없음")
+    assert r.status_code == 200 and seen["out"] == 0
+    v = client.get(f"/v1/runs/{rid}").json()["view"]
+    assert v["t"] == 1 and v["asksLeft"] == season.ASKS - 1
