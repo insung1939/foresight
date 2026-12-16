@@ -414,3 +414,19 @@ html:not(.stack) .nf, html:not(.stack) .resx .card { padding-block: 34px; }
 html:not(.stack) .nfr { grid-template-columns: minmax(0, 1.85fr) repeat(3, minmax(0, 1fr)); }
 html:not(.stack) .nfr .nf:not(.hl) .nbig b { font-size: 80px; }
 html:not(.stack) .nfr .nf.hl .nbig b { font-size: 84px; }
+
+/* 15장: 따라 산 횟수별 수익률 */
+.fomo { list-style: none; display: flex; flex-direction: column; gap: 22px; }
+.fomo li { display: grid; grid-template-columns: 112px minmax(0, 1fr) 100px; gap: 12px; align-items: center; font-size: 21px; font-weight: 800; }
+.fomo span small { display: block; font-size: 15px; color: var(--mute); font-weight: 600; }
+.fomo em { display: block; height: 34px; } .fomo i { display: block; height: 100%; width: var(--w); border-radius: 8px; background: #c9bff0; }
+.fomo .top i { background: var(--grad); } .fomo b { text-align: right; font-size: 24px; font-weight: 900; } .fomo .top b { font-size: 30px; }
+.modes span small { font-size: 15px; display: block; text-align: left; } .nf li small { color: var(--mute); }
+/* 여백 정리(5 · 7 · 8 · 13장) */
+html:not(.stack) .cmp.wide { height: 100%; } html:not(.stack) .mk-l { align-items: stretch; }
+html:not(.stack) .chainv { flex: 1; justify-content: space-evenly; gap: 0; }
+html:not(.stack) .chainv b { font-size: 27px; } html:not(.stack) .chainv span { font-size: 26px; } html:not(.stack) .chainv code { font-size: 21px; } html:not(.stack) .chainv li { grid-template-columns: 90px 1fr; border-bottom: 0; }
+html:not(.stack) .qa3 li { flex: 1; display: flex; flex-direction: column; justify-content: center; } html:not(.stack) .qq { font-size: 32px; } html:not(.stack) .qa { font-size: 26px; }
+html:not(.stack) .aix .ai-c:first-child .ai-flow { font-size: 21px; white-space: nowrap; letter-spacing: -.03em; }
+html:not(.stack) .nfr { min-height: 560px; } html:not(.stack) .nfr .nf li { font-size: 22px; }
+html:not(.stack) .resx { min-height: 500px; } html:not(.stack) .resx .fomo, html:not(.stack) .resx .modes { flex: 1; justify-content: space-evenly; } html:not(.stack) .resx .rbig { justify-content: space-between; }
