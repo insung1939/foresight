@@ -121,6 +121,7 @@ const wpages = NOTES.map((n, i) => {
   return `<section id="s${i + 1}" data-from="${p.from}" data-to="${p.to}"><header><em>${i + 1}</em><div><h2>${esc(n.title)}</h2><small>${dur(n.sec)} · <span class="when">${mmss(p.from)} ~ ${mmss(p.to)}</span></small></div></header>${segs}</section>`;
 }).join("");
 const wtoc = plan.map((p) => `<li data-i="${p.i + 1}"><a href="#s${p.i + 1}"><em>${p.i + 1}</em><b>${esc(p.title)}</b><span>${mmss(p.from)}</span></a></li>`).join("");
+const LIMIT = 20 * 60; // 시계 기준: 발표 + 질의응답 20분
 const web = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111"><meta name="robots" content="noindex">
@@ -182,7 +183,7 @@ p { margin: 0 0 6px; }
 <div class="prog"><i id="prog"></i></div>
 <main>
 <h1>타임슬립 개미 발표 대본</h1>
-<p class="sub">2조 · 말 ${dur(total - demo)} + 시연 ${dur(demo)} = ${mmss(total)}<br>이 페이지를 연 순간부터 시계가 돈다. 시계를 누르면 멈춤·계속, ↺ 를 두 번 누르면 0초부터. 파란 글씨 [ ]는 말하지 않는다.</p>
+<p class="sub">2조 · 말 ${dur(total - demo)} + 시연 ${dur(demo)} = ${mmss(total)} · 질의응답까지 ${mmss(LIMIT)}<br>이 페이지를 연 순간부터 시계가 돈다. 시계를 누르면 멈춤·계속, ↺ 를 두 번 누르면 0초부터. 파란 글씨 [ ]는 말하지 않는다.</p>
 <ol class="toc" id="toc">${wtoc}<li><a href="#demoplan"><em>▶</em><b>시연 순서 메모</b><span>${mmss(total - demo - NOTES.at(-1).sec)}</span></a></li></ol>
 <p class="tip">발표용 주소(별 무한): foresight-rho-teal.vercel.app/?stars=max · 시간이 모자라면 5 · 11 · 12장은 첫 문장만, 시연은 랭킹을 건너뛴다.</p>
 ${wpages}
@@ -191,7 +192,7 @@ ${wpages}
 <button class="jump" id="jump">지금 장으로 ↓</button>
 <script>
 (() => {
-  const PLAN = ${JSON.stringify(plan.map((p) => [p.from, p.to, p.title]))}, TOTAL = ${total};
+  const PLAN = ${JSON.stringify([...plan.map((p) => [p.from, p.to, p.title]), [total, LIMIT, "질의응답"]])}, TOTAL = ${LIMIT};
   const K = "script-clock-v1";
   // 같은 탭에서 새로 고쳐도 시계는 이어진다(탭을 새로 열면 0초부터)
   let st = JSON.parse(sessionStorage.getItem(K) || "null") || { start: Date.now(), paused: null };
@@ -210,7 +211,7 @@ ${wpages}
     $("prog").style.width = Math.min(100, (t / TOTAL) * 100) + "%";
     let i = PLAN.findIndex(([a, b]) => t < b); if (i < 0) i = PLAN.length - 1;
     const [a, b, title] = PLAN[i];
-    $("now").innerHTML = "<b>" + (i + 1) + ". " + title + "</b><span>계획 " + mmss(a) + " ~ " + mmss(b) + (t > TOTAL ? " · <span class=behind>" + mmss(t - TOTAL) + " 초과</span>" : " · 남은 " + mmss(TOTAL - t)) + "</span>";
+    $("now").innerHTML = "<b>" + (i < PLAN.length - 1 ? i + 1 + ". " : "") + title + "</b><span>계획 " + mmss(a) + " ~ " + mmss(b) + (t > TOTAL ? " · <span class=behind>" + mmss(t - TOTAL) + " 초과</span>" : " · 남은 " + mmss(TOTAL - t)) + "</span>";
     if (i !== cur) {
       cur = i;
       secs.forEach((s, k) => s.classList.toggle("on", k === i));
