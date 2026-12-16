@@ -442,6 +442,10 @@ def _name_tail(text: str) -> str:
     return re.sub(r"⟦(\d+)⟧([가-힣]+)", cut, text)
 
 
+# 팩을 만들 때 못 지운 사람 이름(직함이 뒤에 붙은 것). 앞뒤가 이름·직함 모양일 때만
+_ROLE = re.compile(r"(?<![가-힣])(?!연구소|경제학|투자자|주식왕)[가-힣]{3}(\s?)((?:○○|[가-힣]{2,6}(?:증권|운용|대))?\s?(?:○○\S{0,8}\s)?)(교수|PB|애널리스트|연구원|팀장|상무|전무|소장|작가|기자|앵커|박사)(?=님|[^가-힣]|$)")
+
+
 def _code_title(st: dict, text: str) -> str:
     """⟦i⟧ 토큰 → 이번 판 코드네임(없는 종목은 ○○), 회사를 좁혀 주는 단서도 지운다"""
     m = {a["i"]: a["code"] for a in st["assets"]}
@@ -449,6 +453,7 @@ def _code_title(st: dict, text: str) -> str:
     out = _scrub(re.sub(r"⟦(\d+)⟧", lambda g: f"⟦{g.group(1)}⟧", text))
     out = _name_tail(out)
     out = re.sub(r"⟦(\d+)⟧", lambda g: m.get(int(g.group(1)), "○○"), out)
+    out = _ROLE.sub(lambda g: f"○○○{g.group(1)}{g.group(2)}{g.group(3)}", out)
     return re.sub(r"○○(\s*[,·/]?\s*○○)+", "○○", out)
 
 
@@ -1011,9 +1016,11 @@ def _headlines(st: dict, w: int) -> list[dict]:
         for x in p["assets"][meta["i"]]["titles"][w]:
             items.append((x["v"], str(k), x))
     items.sort(key=lambda z: -z[0])
+    # 종목 이름(코드네임)이 나오는 제목부터: 첫 질문에 종목과 상관없어 보이는 제목이 뜨지 않게
+    items = [(v, k, x, _code_title(st, x["t"])) for v, k, x in items]
+    items.sort(key=lambda z: st["assets"][int(z[1])]["code"] not in z[3])
     seen, out = set(), []
-    for v, k, x in items:
-        t = _code_title(st, x["t"])
+    for v, k, x, t in items:
         if t in seen:
             continue
         seen.add(t)

@@ -215,6 +215,7 @@ function Body({ f, id }: { f: Final; id: string }) {
         </p>
         <p className="res-sub">
           수익률 <Delta x={f.ret} /> · {f.board.length}명 중 <b>{myRank}등</b>
+          {Math.abs(profit / f.deposits - f.ret) > 0.003 && <span className="muted small"> · 중간에 들어온 돈은 빼고 계산</span>}
         </p>
         <p className="res-line">{gradeLine(f)}</p>
         {f.audit?.ok && (

@@ -394,6 +394,9 @@ def test_title_hides_glued_names_products_and_time_clues():
 def test_advice_check_catches_soft_forms_but_not_ordinary_words():
     for bad in ("곧 오를 겁니다", "지금 사는 게 좋아 보여요", "매수를 권해요", "상승할 가능성이 높아요", "매수 추천", "지금 사라"):
         assert ai.ADVICE_RE.search(bad), bad
+    for bad in ("현금 비중을 조금 낮추고 더 자주 움직여 보세요", "다음엔 더 자주 거래해 보세요"):
+        assert ai.ADVICE_RE.search(bad), bad
+    assert not ai.ADVICE_RE.search("현금을 절반쯤 남겨 둔 점이 좋았어요. 덜 자주 거래해 보세요")
     for fine in ("관심이 사라졌어요", "영상이 많이 올라왔어요", "지난주에 올랐어요", "공시가 나왔어요"):
         assert not ai.ADVICE_RE.search(fine), fine
 

@@ -567,7 +567,7 @@ function Assistant({ demo, v, a, runId, onAsked }: { demo: boolean; v: View; a: 
           <p className="muted small">지금까지 나온 유튜브 영상만 찾아서 답해요 · 이번 시즌 {left}번 남음</p>
         </div>
       </header>
-      {left > 0 && !res && (
+      {left > 0 && (demo || !res) && (
         <>
           <div className="chips left">
             {(demo ? SUGGEST_DEMO : SUGGEST).map((s) => (
@@ -576,7 +576,7 @@ function Assistant({ demo, v, a, runId, onAsked }: { demo: boolean; v: View; a: 
               </button>
             ))}
           </div>
-          <form
+          {!res && <form
             className="ask-row"
             onSubmit={(e) => {
               e.preventDefault();
@@ -590,7 +590,7 @@ function Assistant({ demo, v, a, runId, onAsked }: { demo: boolean; v: View; a: 
             <button className="btn primary" disabled={!q.trim() || !!busy}>
               묻기
             </button>
-          </form>
+          </form>}
         </>
       )}
       {busy > 0 && (
@@ -636,7 +636,7 @@ function Assistant({ demo, v, a, runId, onAsked }: { demo: boolean; v: View; a: 
               </span>
             )}
           </div>
-          {left > 0 && (
+          {left > 0 && !demo && (
             <button className="link" onClick={() => setRes(null)}>
               다른 질문하기
             </button>

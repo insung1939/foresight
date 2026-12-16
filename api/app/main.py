@@ -545,9 +545,9 @@ def leaderboard(request: Request, day: str | None = Query(None, pattern=r"^\d{4}
                    "beatAll": round(sum(1 for x in rets if x > max(yt + [ix])) / len(rets), 3)}
     return {
         "day": day, "total": total,
-        "rows": [{"rank": i + 1, "nickname": r.nickname or "익명 개미", "ret": r.ret, "grade": r.grade, "title": r.title, "char": r.char,
+        "rows": [{"rank": 1 + sum(x.ret > r.ret for x in rows), "nickname": r.nickname or "익명 개미", "ret": r.ret, "grade": r.grade, "title": r.title, "char": r.char,
                   "me": bool(device) and r.device == device}  # 내 기기의 판이면 '나'로 표시(판 id 는 공개하지 않는다)
-                 for i, r in enumerate(rows)],
+                 for r in rows],
         "median": round(statistics.median(rets), 5) if rets else None,
         "bench": yt_beat,
     }
