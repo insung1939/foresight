@@ -90,7 +90,7 @@ export default function Result() {
 }
 
 function Body({ f, id }: { f: Final; id: string }) {
-  const demo = query().demo === "1";
+  const demo = !!query().demo;
   const [gain] = useState(() => (demo ? { newTitle: false, newMarkets: [], best: false, starsBefore: 0, starsAfter: 0 } : record(id, f)));
   const [starsNow, setStarsNow] = useState(() => (demo ? 0 : progress().stars));
   const [revealed, setRevealed] = useState(false);
@@ -149,8 +149,51 @@ function Body({ f, id }: { f: Final; id: string }) {
     }
   };
 
+  const reveal = (
+      <section className="card" aria-labelledby="reveal">
+        <h2 id="reveal" className="sec-title">
+          🎭 가린 이름, 진짜 회사는?
+        </h2>
+        <p className="muted small">
+          실제 기간: <b>{dateDot(f.period.from)} ~ {dateDot(f.period.to)}</b> 주간
+        </p>
+        {!revealed ? (
+          <button
+            className="btn primary block reveal-btn"
+            onClick={() => {
+              setRevealed(true);
+              sfx("flip");
+            }}
+          >
+            정체 공개하기
+          </button>
+        ) : (
+          <>
+          {(() => {
+            const best = f.reveal.find((r) => !r.code.endsWith("ETF"));
+            return best && best.ret > 0 ? (
+              <p className="reveal-hook">
+                &lsquo;그때 <b>{best.name}</b>만 샀어도…&rsquo; <Delta x={best.ret} /> — 하지만 그땐 아무도 몰랐어요.
+              </p>
+            ) : null;
+          })()}
+          <ul className="reveal">
+            {f.reveal.map((r, i) => (
+              <motion.li key={r.k} initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: i * 0.06 }}>
+                <span className="muted small">{r.code}</span>
+                <b>{r.name}</b>
+                <Delta x={r.ret} />
+              </motion.li>
+            ))}
+          </ul>
+          </>
+        )}
+      </section>
+  );
+
   return (
     <>
+      {demo && reveal /* 발표 시연: 스크롤 없이 바로 이름 공개 */}
       <div className="res-card" ref={card}>
         <button className="icon-btn res-share no-cap" onClick={() => setShareOpen(true)} aria-label="결과 공유하기">
           📤
@@ -229,45 +272,7 @@ function Body({ f, id }: { f: Final; id: string }) {
       </div>
 
       <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} card={card} text={shareText} file={`timeslip-ant-${f.grade}.png`} />
-      <section className="card" aria-labelledby="reveal">
-        <h2 id="reveal" className="sec-title">
-          🎭 가린 이름, 진짜 회사는?
-        </h2>
-        <p className="muted small">
-          실제 기간: <b>{dateDot(f.period.from)} ~ {dateDot(f.period.to)}</b> 주간
-        </p>
-        {!revealed ? (
-          <button
-            className="btn primary block reveal-btn"
-            onClick={() => {
-              setRevealed(true);
-              sfx("flip");
-            }}
-          >
-            정체 공개하기
-          </button>
-        ) : (
-          <>
-          {(() => {
-            const best = f.reveal.find((r) => !r.code.endsWith("ETF"));
-            return best && best.ret > 0 ? (
-              <p className="reveal-hook">
-                &lsquo;그때 <b>{best.name}</b>만 샀어도…&rsquo; <Delta x={best.ret} /> — 하지만 그땐 아무도 몰랐어요.
-              </p>
-            ) : null;
-          })()}
-          <ul className="reveal">
-            {f.reveal.map((r, i) => (
-              <motion.li key={r.k} initial={{ rotateX: 90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: i * 0.06 }}>
-                <span className="muted small">{r.code}</span>
-                <b>{r.name}</b>
-                <Delta x={r.ret} />
-              </motion.li>
-            ))}
-          </ul>
-          </>
-        )}
-      </section>
+      {!demo && reveal}
 
       <Lesson f={f} />
 

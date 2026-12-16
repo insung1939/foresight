@@ -27,9 +27,10 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 ];
 
 /** 시연(#/demo)은 이 탭에서만 쓰는 판이라 sessionStorage 에 둔다(내 진행 중인 판을 건드리지 않게) */
-export const isDemo = () => query().demo === "1";
-const runKey = () => (isDemo() ? sessionStorage.getItem("ant:demo") : read<string>(KEYS.run));
-const clearRun = () => (isDemo() ? sessionStorage.removeItem("ant:demo") : write(KEYS.run, null));
+export const isDemo = () => !!query().demo;
+export const demoKey = (d = query().demo) => `ant:demo:${d ?? "1"}`; // 발표 자료 한 장에 시연 판이 둘(첫 주 · 마지막 주)이라 따로 둔다
+const runKey = () => (isDemo() ? sessionStorage.getItem(demoKey()) : read<string>(KEYS.run));
+const clearRun = () => (isDemo() ? sessionStorage.removeItem(demoKey()) : write(KEYS.run, null));
 
 export default function Play() {
   // 판 id 는 화면을 열 때 한 번만 읽는다. 끝나고 저장소에서 지운 뒤 다시 읽으면 '판 없음 → 홈'으로 튕긴다(결산을 못 봄)
@@ -77,7 +78,7 @@ export default function Play() {
         if (r.view.done) {
           if (!isDemo()) write(KEYS.last, r.id);
           clearRun();
-          go("/result", { id: r.id });
+          go("/result", { id: r.id, ...(isDemo() ? { demo: query().demo } : {}) });
           return;
         }
         setRun(r);
@@ -229,7 +230,7 @@ export default function Play() {
   const finish = (r: RunOut) => {
     if (!isDemo()) write(KEYS.last, r.id);
     clearRun();
-    go("/result", { id: r.id, ...(isDemo() ? { demo: "1" } : {}) });
+    go("/result", { id: r.id, ...(isDemo() ? { demo: query().demo } : {}) });
   };
 
   const afterBig = () => {
@@ -345,7 +346,7 @@ export default function Play() {
 
       {!pro ? (
         <main className="simple-play">
-          <WeekCard key={v.t} v={v} orders={orders} answered={askSeen === v.t} onOrder={(o) => addOrder(o, false, true)} onAnswer={() => setAskSeen(v.t)} onReask={() => setAskSeen(-1)} onCancel={cancel} onOpen={openSheet} onMore={showAll} />
+          <WeekCard key={v.t} v={v} orders={orders} answered={askSeen === v.t} onOrder={(o) => addOrder(o, false, true)} onAnswer={() => setAskSeen(v.t)} onReask={() => setAskSeen(-1)} onCancel={cancel} onOpen={openSheet} onMore={showAll} onNext={next} />
           <AllStocks v={v} orders={orders} open={allOpen} onClose={() => setAllOpen(false)} onOpen={openSheet} />
           <MyStocks v={v} onOpen={openSheet} />
           <StatusRow v={v} onRivals={() => setRivalsOpen(true)} onMissions={() => setMissions(true)} />
@@ -408,7 +409,7 @@ export default function Play() {
         )}
       </div>
 
-      <AssetSheet v={v} a={asset} orders={orders} runId={run.id} onClose={() => openSheet(null)} onOrder={addOrder} onAsked={(left) => setRun({ ...run, view: { ...v, asksLeft: left } })} />
+      <AssetSheet demo={isDemo()} v={v} a={asset} orders={orders} runId={run.id} onClose={() => openSheet(null)} onOrder={addOrder} onAsked={(left) => setRun({ ...run, view: { ...v, asksLeft: left } })} />
       <Manual open={manual} onClose={() => setManual(false)} />
       <EventModal ev={!big && !tour && !v.luckPick ? v.pending : null} busy={busy === "event"} onChoose={choose} />
       <LuckPick

@@ -118,6 +118,7 @@ export function WeekCard({
   onReask,
   onOpen,
   onMore,
+  onNext,
 }: {
   v: View;
   orders: Order[];
@@ -128,11 +129,18 @@ export function WeekCard({
   onReask: () => void;
   onOpen: (k: string) => void;
   onMore: () => void;
+  onNext: () => void;
 }) {
   // 후기 "다른 종목 버튼이 맨 밑이라 못 찾는다" → 카드 안, 누를 곳 바로 밑에 둔다
   const more = (
     <button className="wc-more" onClick={onMore} data-ux="Progressive Disclosure">
       🔍 다른 종목 보기 <small>({v.assets.length}개)</small>
+    </button>
+  );
+  // 운영 기록: 그만둔 연습 판 100개 중 91개가 첫 주를 한 번도 넘기지 않았다 → 첫 주에는 답한 바로 그 자리에서 결과로 넘어가게
+  const go = v.t === 0 && (
+    <button className="btn primary block glow" onClick={onNext} data-ux="Primary Action · Inline">
+      첫 주 결과 보기 ▶
     </button>
   );
   const byK = Object.fromEntries(v.assets.map((a) => [a.k, a]));
@@ -164,6 +172,7 @@ export function WeekCard({
         <p className="wc-next">
           👇 <b>다음 주</b>를 누르면 그 주의 진짜 가격으로 사고팔아요
         </p>
+        {go}
         {more}
       </section>
     );
@@ -179,6 +188,7 @@ export function WeekCard({
             다시 고르기
           </button>
         )}
+        {go}
         {more}
       </section>
     );

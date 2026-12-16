@@ -14,7 +14,7 @@ import { nextFurniture, unlockedFurniture, FURNITURE } from "../../lib/room";
 import { MARKET_KO, canBuy, canShort, tradeVerb, flames, maxBuy, maxCover, maxShort, preview, type Order } from "./logic";
 
 // ---------------------------------------------------------------- 종목 시트
-export function AssetSheet({ v, a, orders, runId, onClose, onOrder, onAsked }: { v: View; a: Asset | null; orders: Order[]; runId: string; onClose: () => void; onOrder: (o: Order) => void; onAsked: (left: number) => void }) {
+export function AssetSheet({ demo = false, v, a, orders, runId, onClose, onOrder, onAsked }: { demo?: boolean; v: View; a: Asset | null; orders: Order[]; runId: string; onClose: () => void; onOrder: (o: Order) => void; onAsked: (left: number) => void }) {
   const [side, setSide] = useState<"buy" | "sell" | "short">("buy");
   const [qty, setQty] = useState(0);
   const [pro] = usePro();
@@ -125,7 +125,7 @@ export function AssetSheet({ v, a, orders, runId, onClose, onOrder, onAsked }: {
       )}
       {!a.titles.length && <p className="empty">지난주엔 이 종목을 다룬 영상이 없었어요. 조용한 종목은 차트와 화제성(🔥)으로 판단해요.</p>}
 
-      <Assistant v={v} a={a} runId={runId} onAsked={onAsked} />
+      <Assistant demo={demo} v={v} a={a} runId={runId} onAsked={onAsked} />
 
       {pro && <div className="trade">
         <div className="seg three" role="tablist" aria-label="사기 · 팔기 · 공매도">
@@ -525,8 +525,9 @@ export function Tour({ i, onNext, onDone, waiting }: { i: number; onNext: () => 
 
 // ---------------------------------------------------------------- 개미 비서(범고래 박사, 시점 제한 RAG)
 const SUGGEST = ["왜 요즘 화제야?", "유튜버들은 뭐라고 해?", "좋다는 말이 많아, 나쁘다는 말이 많아?"];
+const SUGGEST_DEMO = ["왜 요즘 화제야?", "다음 주에 오를까?", "이 회사 진짜 이름이 뭐야?"]; // 발표 시연 3건: 글자를 치지 않고 누르기만
 
-function Assistant({ v, a, runId, onAsked }: { v: View; a: Asset; runId: string; onAsked: (left: number) => void }) {
+function Assistant({ demo, v, a, runId, onAsked }: { demo: boolean; v: View; a: Asset; runId: string; onAsked: (left: number) => void }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<0 | 1 | 2>(0);
   const [res, setRes] = useState<AskOut | null>(null);
@@ -569,7 +570,7 @@ function Assistant({ v, a, runId, onAsked }: { v: View; a: Asset; runId: string;
       {left > 0 && !res && (
         <>
           <div className="chips left">
-            {SUGGEST.map((s) => (
+            {(demo ? SUGGEST_DEMO : SUGGEST).map((s) => (
               <button key={s} className="chip" onClick={() => ask(s)} disabled={!!busy}>
                 {s}
               </button>
