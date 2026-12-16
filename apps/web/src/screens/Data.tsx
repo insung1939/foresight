@@ -1,4 +1,5 @@
 // 데이터·분석(#/data): 출처 → 가공 → 게임에 쓰인 곳 → 분석 3가지 → 플레이 통계 → 응답 속도
+import type { ReactNode } from "react";
 import { ArchMap, UpdateLog } from "../components/DataOps";
 import { ReqCheck } from "../components/ReqCheck";
 import { Delta, ErrorState, Loading, TopBar } from "../components/ui";
@@ -21,10 +22,11 @@ export default function Data() {
         {res.status === "error" && <ErrorState title="데이터를 불러오지 못했어요" detail={res.error.message} onRetry={res.retry} />}
         {res.status === "ready" && (
           <>
-            <ReqCheck p95={res.data.perf.find((x) => x.path.endsWith("/turn"))?.p95} ux={res.data.ux} />
+            <Findings m={res.data} />
+            <Body m={res.data} />
             <UpdateLog m={res.data} />
             <ArchMap />
-            <Body m={res.data} />
+            <ReqCheck p95={res.data.perf.find((x) => x.path.endsWith("/turn"))?.p95} ux={res.data.ux} />
           </>
         )}
       </main>
@@ -42,6 +44,59 @@ function Bar({ v, max, cls = "" }: { v: number; max: number; cls?: string }) {
   );
 }
 
+/** 제목만 보이는 접기: 9천 픽셀짜리 긴 글 대신 목차처럼 훑고 궁금한 것만 연다 */
+function Fold({ t, open, children }: { t: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="card fold" open={open} data-ux="Accordion">
+      <summary>
+        <h2 className="sec-title">{t}</h2>
+      </summary>
+      <div className="fold-in">{children}</div>
+    </details>
+  );
+}
+
+/** 맨 위: 분석 결론 셋. 숫자는 모두 아래 분석과 같은 서버 값 */
+function Findings({ m }: { m: Meta }) {
+  const st = m.ghosts.stock;
+  const hyped = Object.entries(m.hype).filter(([k]) => k !== "0건").map(([, x]) => x);
+  const nn = hyped.reduce((a, x) => a + x.n, 0);
+  const mean = hyped.reduce((a, x) => a + (x.mean ?? 0) * x.n, 0) / Math.max(1, nn);
+  const f = m.players.fomo;
+  const none = f["0번"], many = f["3번 이상"];
+  return (
+    <section className="find" aria-label="분석 결론 세 가지">
+      {st && (
+        <div className="card">
+          <span>유튜버 말대로 샀다면</span>
+          <b>
+            {st.beat}<small>/{st.n}명</small>
+          </b>
+          <p>만 코스피를 이겼다(주식 채널)</p>
+        </div>
+      )}
+      <div className="card">
+        <span>화제가 된 종목의 다음 주</span>
+        <b>
+          <Delta x={mean} digits={2} />
+        </b>
+        <p>평균 수익률(종목-주 {n(nn)}개)</p>
+      </div>
+      {none?.median != null && many?.median != null && (
+        <div className="card">
+          <span>추격 매수를 안 한 판 vs 3번 넘게 한 판</span>
+          <b>
+            <Delta x={none.median} /> <small>vs</small> <Delta x={many.median} />
+          </b>
+          <p>
+            수익률 중간값({none.n}판 · {many.n}판) — 표본이 작아 경향만
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Body({ m }: { m: Meta }) {
   const s = m.source;
   const hype = Object.entries(m.hype);
@@ -51,8 +106,7 @@ function Body({ m }: { m: Meta }) {
   const f = m.plays.funnel;
   return (
     <>
-      <section className="card">
-        <h2 className="sec-title">① 어디서 왔나 — 원천 데이터 (hindsight DB, 읽기만)</h2>
+      <Fold t={<>① 어디서 왔나 — 원천 데이터 (hindsight DB, 읽기만)</>}>
         <div className="stat-grid">
           <div>
             <b>{n(s.channels)}</b>
@@ -80,10 +134,9 @@ function Body({ m }: { m: Meta }) {
           </div>
         </div>
         <p className="muted small">출처: YouTube Data API(제목·조회수), 공공데이터포털 KRX 시세, Yahoo Finance(미국), 업비트(코인), DART 공시 API — 모두 hindsight 가 매일 07:10 배치로 수집(공시는 수집만 하고 게임에선 쓰지 않음).</p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">② 어떻게 바꿨나 — 시즌 팩 만들기 (scripts/build_season.py)</h2>
+      <Fold t={<>② 어떻게 바꿨나 — 시즌 팩 만들기 (scripts/build_season.py)</>}>
         <ol className="pipe">
           <li>
             <b>주봉</b> 일별 종가 → 주(월~일) 마지막 종가. {m.pack.weeks}주({dateDot(m.pack.from)}~{dateDot(m.pack.to)})
@@ -104,10 +157,9 @@ function Body({ m }: { m: Meta }) {
             <b>미래 차단</b> 팩은 서버만 갖고(암호화), 화면엔 지난주까지 값만 보낸다. 진짜 이름·날짜는 결산에서만
           </li>
         </ol>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">③ 품질 — 무엇을 빼고, 무엇을 지웠나</h2>
+      <Fold t={<>③ 품질 — 무엇을 빼고, 무엇을 지웠나</>}>
         <div className="stat-grid">
           <div>
             <b>
@@ -140,10 +192,9 @@ function Body({ m }: { m: Meta }) {
             <b>색인</b> 임베딩 무료 한도(모델당 하루 약 1,000문장) 때문에 종목별 인기 영상 제목부터 하루씩 늘린다. 공시는 화면에서 원문을 열어 볼 수 없어 게임·색인에서 뺐다. 색인에 없는 종목은 비서가 &lsquo;자료가 없다&rsquo;고 답한다
           </li>
         </ul>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">분석 1 · 유튜브에서 많이 떠든 종목, 다음 주에 올랐을까?</h2>
+      <Fold open t={<>분석 1 · 유튜브에서 많이 떠든 종목, 다음 주에 올랐을까?</>}>
         <p className="muted small">종목-주 {n(m.all.n)}개. 지난주 언급 수별로 다음 주 수익률을 나눴다.</p>
         <table className="tbl">
           <thead>
@@ -170,10 +221,9 @@ function Body({ m }: { m: Meta }) {
           </tbody>
         </table>
         <p className="callout">게임 속 🔥 화제성은 이 값이에요. 화제가 됐다고 다음 주에 더 오르는 건 아니라는 걸 플레이하며 직접 겪게 했다.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">분석 2 · 한 주에 15% 넘게 오른(내린) 종목, 그다음 주는?</h2>
+      <Fold t={<>분석 2 · 한 주에 15% 넘게 오른(내린) 종목, 그다음 주는?</>}>
         <div className="stat-grid two">
           <div>
             <b>
@@ -191,10 +241,9 @@ function Body({ m }: { m: Meta }) {
         <p className="callout">
           급등 다음 주는 평균만 보면 플러스지만 <b>오른 비율은 절반이 안 된다</b> — 몇몇 대박이 평균을 끌어올린다. 추격 매수는 &lsquo;가끔 크게 맞고 자주 지는&rsquo; 베팅이라, 게임에선 수익과 별개로 멘탈 비용(−3)을 매겼다.
         </p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">분석 3 · 유튜버 말대로 샀다면 — 고스트 {gh.n}명 전체 기간 성적</h2>
+      <Fold t={<>분석 3 · 유튜버 말대로 샀다면 — 고스트 {gh.n}명 전체 기간 성적</>}>
         <p className="muted small">
           같은 기간 코스피 <Delta x={gh.kospi} /> · 코스피를 이긴 채널 <b>{gh.beat}명 / {gh.n}명</b>
         </p>
@@ -229,10 +278,9 @@ function Body({ m }: { m: Meta }) {
           </div>
         </div>
         <p className="muted small">영상 제목 속 &lsquo;오른다&rsquo; 언급을 기계적으로 따라 산 가상 계산이다. 채널의 실제 운용 성과나 추천 품질 평가가 아니므로 공개 분석에서는 채널 이름을 가렸다(게임 속 라이벌은 캐릭터로 등장).</p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">분석 4 · 사람들은 어떻게 플레이했나</h2>
+      <Fold t={<>분석 4 · 사람들은 어떻게 플레이했나</>}>
         {m.plays.done < 30 && <p className="inline-alert">표본이 작아요(완주 {m.plays.done}판). 30판이 넘기 전까지는 경향으로만 보세요.</p>}
         <div className="stat-grid">
           <div>
@@ -274,10 +322,9 @@ function Body({ m }: { m: Meta }) {
             </ul>
           </>
         )}
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">분석 5 · 플레이어 vs 유튜버 (Supabase 에 쌓인 판)</h2>
+      <Fold t={<>분석 5 · 플레이어 vs 유튜버 (Supabase 에 쌓인 판)</>}>
         {m.players.n > 0 && m.players.n < 30 && <p className="inline-alert">표본이 작아요(정규 시즌 {m.players.n}판). 결론이 아니라 쌓이는 중인 기록이에요.</p>}
         {m.players.n === 0 ? (
           <p className="empty">아직 정규 시즌을 끝낸 판이 없어요. 한 판 끝내면 여기에 쌓여요.</p>
@@ -319,10 +366,9 @@ function Body({ m }: { m: Meta }) {
           </>
         )}
         <p className="muted small">판이 끝나면 결과(수익률·이긴 유튜버 수·추격 매수·내 개미)가 Supabase(PostgreSQL) runs 표에 쌓이고, 이 표가 바로 집계한다.</p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">AI · 범고래 박사(시점 제한 RAG)</h2>
+      <Fold t={<>AI · 범고래 박사(시점 제한 RAG)</>}>
         <ol className="pipe">
           <li>
             <b>문서</b> 종목-주별 가려진 유튜브 영상 제목 {n(m.rag.docs)}건
@@ -340,10 +386,9 @@ function Body({ m }: { m: Meta }) {
         <p className="muted small">
           범고래 박사 질문 {m.ask.n}번 · 검증 통과 {m.ask.ok}번 · 재시도로 통과 {m.ask.retried}번 · 중간 지연 {m.ask.p50 ? `${(m.ask.p50 / 1000).toFixed(1)}초` : "-"}
         </p>
-      </section>
+      </Fold>
 
-      <section className="card">
-        <h2 className="sec-title">AI 코치 · 응답 속도</h2>
+      <Fold t={<>AI 코치 · 응답 속도</>}>
         <p className="muted small">
           AI 코치 호출 {m.coach.n}번 · 검증 통과 {m.coach.ok}번 · 중간 지연 {m.coach.p50 ? `${(m.coach.p50 / 1000).toFixed(1)}초` : "-"} · 연결: {m.coach.provider}
         </p>
@@ -372,7 +417,7 @@ function Body({ m }: { m: Meta }) {
           </table>
         )}
         <p className="muted small">서버 시작 뒤 측정값(메모리, 경로별 최근 500건). 시즌 팩 생성: {m.pack.builtAt.slice(0, 16).replace("T", " ")}</p>
-      </section>
+      </Fold>
     </>
   );
 }

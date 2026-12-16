@@ -218,6 +218,7 @@ def test_coach_check_catches_bad_answers():
 def test_meta_has_analysis():
     m = client.get("/v1/meta").json()
     assert m["hype"]["0건"]["n"] > 0 and m["ghosts"]["n"] > 10 and m["pack"]["weeks"] > 26
+    assert all(x["done"] <= x["started"] <= x["n"] for x in m["ux"]["modes"].values())
     gs, gc = m["ghosts"]["stock"], m["ghosts"]["crypto"]
     assert gs["n"] + gc["n"] == m["ghosts"]["n"] and gs["beat"] <= m["ghosts"]["beat"] and sum(n for _, n in gs["hist"]) == gs["n"]
 

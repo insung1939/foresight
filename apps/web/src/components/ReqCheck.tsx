@@ -40,10 +40,12 @@ export function ReqCheck({ p95, ux }: { p95?: number; ux?: Meta["ux"] }) {
     ["비기능", "유지보수성", "게임 규칙 한 파일(season.py) · TypeScript · 결정 기록(docs/ux-log.md) · 그림 생성도 스크립트(scripts/gen_image.sh)"],
   ];
   return (
-    <section className="card req" aria-labelledby="req-h">
+    <details className="card fold req" aria-labelledby="req-h">
+      <summary>
       <h2 id="req-h" className="sec-title">
         ✅ 요구사항 점검표 <span className={`req-live ${err ? "bad" : h?.ok ? "ok" : ""}`}>{err ? "서버 응답 없음" : h ? (h.ok ? "● 지금 정상" : "● 일부 이상") : "확인 중…"}</span>
       </h2>
+      </summary>
       <div className="req-wrap">
         <table className="req-t">
           <thead>
@@ -68,6 +70,6 @@ export function ReqCheck({ p95, ux }: { p95?: number; ux?: Meta["ux"] }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   );
 }

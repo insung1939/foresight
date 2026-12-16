@@ -11,10 +11,12 @@ export function UpdateLog({ m }: { m: Meta }) {
   const rows = [...u.history].reverse();
   const v = u.verify;
   return (
-    <section className="card" aria-labelledby="upd-h">
+    <details className="card fold" aria-labelledby="upd-h">
+      <summary>
       <h2 id="upd-h" className="sec-title">
         🔄 데이터 갱신 기록 · 정합성
       </h2>
+      </summary>
       <p className="muted small">
         매주 월요일 아침 hindsight 원천에서 시즌 팩을 다시 만든다. 품질 관문(주·종목 순서 유지, 지난 종가 불변, 이상 급등락, 색인 감소, <b>원천 대조</b>)을 모두 통과해야만 서비스에 반영되고, 하나라도 걸리면 이전 데이터로 계속 서비스한다.
       </p>
@@ -47,7 +49,7 @@ export function UpdateLog({ m }: { m: Meta }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -73,10 +75,12 @@ export function ArchMap() {
     ? { ui: "지금 보고 있는 화면", api: `왕복 ${ms}ms · 가동 ${Math.floor(h.uptime / 3600)}시간`, db: `응답 ${h.dbMs}ms · 검색 ${h.rag}`, ai: h.ai }
     : { ui: "", api: "확인 중…", db: "", ai: "" };
   return (
-    <section className="card" aria-labelledby="arch-h">
+    <details className="card fold" aria-labelledby="arch-h">
+      <summary>
       <h2 id="arch-h" className="sec-title">
         🏗️ 구조 — UI · 백엔드 · DB, 그리고 고장 났을 때
       </h2>
+      </summary>
       <div className="arch" role="list">
         {NODES.map((n, i) => (
           <div key={n.id} className="arch-cell" role="listitem">
@@ -132,6 +136,6 @@ export function ArchMap() {
           </tr>
         </tbody>
       </table>
-    </section>
+    </details>
   );
 }

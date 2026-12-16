@@ -1140,3 +1140,23 @@ span.code-chip { display: inline-flex; align-items: center; }
 /* 보라 버튼 안의 ▲▼ 숫자는 흰색(빨강·파랑은 보라 위에서 안 읽힌다) */
 .btn.primary .delta { color: #fff; }
 .sp-snd { display: flex; justify-content: center; }
+
+/* 데이터 페이지: 결론 셋 + 접기 */
+.find { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.find .card { margin: 0; display: grid; gap: 4px; align-content: start; }
+.find .card > span { font-size: 13px; font-weight: 700; color: var(--muted); }
+.find .card > b { font-size: 30px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.2; }
+.find .card > b .delta { font-size: inherit; }
+.find .card:last-child:nth-child(3) > b { font-size: 24px; }
+.find small { font-size: 0.6em; color: var(--muted); }
+.find p { font-size: 13px; color: var(--text-2); }
+@media (max-width: 720px) { .find { grid-template-columns: minmax(0, 1fr); } }
+.fold { padding: 0; }
+.fold > summary { cursor: pointer; padding: 14px 16px; min-height: 48px; display: flex; align-items: center; gap: 8px; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "＋"; margin-left: auto; color: var(--brand); font-weight: 800; flex: none; }
+.fold[open] > summary::after { content: "－"; }
+.fold > summary .sec-title { margin: 0; }
+.fold-in, .fold > :not(summary) { margin-inline: 16px; }
+.fold-in > * { margin-inline: 0; }
+.fold > :last-child:not(summary) { margin-bottom: 16px; }

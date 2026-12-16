@@ -262,7 +262,7 @@ export interface Meta {
     chars: Record<string, { n: number; median: number }>;
   };
   perf: { path: string; n: number; p50: number; p95: number; max: number }[];
-  ux?: { modes: Record<string, { n: number; done: number; rate: number | null; minutes: number | null }>; errors7d: number; turns7d: number };
+  ux?: { modes: Record<string, { n: number; done: number; rate: number | null; started?: number; rateStarted?: number | null; minutes: number | null }>; errors7d: number; turns7d: number };
   updates?: {
     history: { builtAt: string; lastWeek: string; weeks: number; added: string[]; sourceThrough?: string; verify?: string; assets?: number }[];
     verify: { n?: number; ok?: number; rule?: string };

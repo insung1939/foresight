@@ -694,11 +694,12 @@ def _ux(s: S) -> dict:
     """사용성·신뢰성 지표: 모드별 완주율·한 판 걸린 시간(중앙값)·지난 7일 화면 오류.
     진행 중일 수 있는 최근 1시간 판은 완주율 분모에서 뺀다."""
     cutoff = now() - timedelta(hours=1)
-    rows = s.execute(select(Run.mode, Run.done, Run.created_at, Run.finished_at).where(Run.created_at < cutoff, REAL)).all()
+    rows = s.execute(select(Run.mode, Run.done, Run.created_at, Run.finished_at, Run.turn).where(Run.created_at < cutoff, REAL)).all()
     by: dict[str, dict] = {}
-    for mode, done_, c, f in rows:
-        b = by.setdefault(mode or "free", {"n": 0, "done": 0, "mins": []})
+    for mode, done_, c, f, turn_ in rows:
+        b = by.setdefault(mode or "free", {"n": 0, "done": 0, "started": 0, "mins": []})
         b["n"] += 1
+        b["started"] += bool(turn_ or done_)  # 열기만 하고 한 주도 안 넘긴 판과, 하다가 그만둔 판은 고칠 곳이 다르다 → 나눠 센다
         if done_:
             b["done"] += 1
             if c and f:
@@ -708,6 +709,7 @@ def _ux(s: S) -> dict:
                 if 0 < m < 180:  # 며칠 뒤 이어 한 판은 '걸린 시간'에서 뺀다
                     b["mins"].append(m)
     modes = {k: {"n": b["n"], "done": b["done"], "rate": round(b["done"] / b["n"], 3) if b["n"] else None,
+                 "started": b["started"], "rateStarted": round(b["done"] / b["started"], 3) if b["started"] else None,
                  "minutes": round(statistics.median(b["mins"]), 1) if b["mins"] else None} for k, b in by.items()}
     week = now() - timedelta(days=7)
     errs = s.scalar(select(func.count()).select_from(ClientErr).where(ClientErr.at >= week)) or 0
