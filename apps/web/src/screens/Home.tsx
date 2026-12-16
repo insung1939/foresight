@@ -85,7 +85,7 @@ export default function Home() {
             <h1>
               그때로 돌아가면
               <br />
-              <span className="grad">부자 될 수 있을까?</span>
+              <span className="grad">돈을 벌 수 있을까?</span>
             </h1>
             <p className="lead">실제 시장의 12주를 5분 만에. 유튜버보다 더 벌 수 있을까?</p>
             {/* 토스: 첫 화면의 큰 버튼은 하나. 처음 온 사람은 '첫 출근'만, 모드·설명은 작은 링크로 */}
