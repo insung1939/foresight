@@ -20,9 +20,9 @@ export default function Rank() {
   const [tab, setTab] = useState<Tab>("day");
   const [day, setDay] = useState(query().day ?? todayKst());
   const [tick, setTick] = useState(0);
-  const days = useAsync(() => api.days(), [tick]);
-  const res = useAsync(() => api.board(day), [day, tick]);
-  const hall = useAsync(() => api.hall(), [tab === "hall", tick]);
+  const days = useAsync(() => api.days(), [], tick);
+  const res = useAsync(() => api.board(day), [day], tick);
+  const hall = useAsync(() => api.hall(), [tab === "hall"], tick);
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // 발표 중 실시간처럼: 10초마다 새로고침(화면이 보일 때만)
@@ -100,8 +100,8 @@ export default function Rank() {
           </section>
           <aside className="card qr-card">
             <h2 className="sec-title">📱 폰으로 같이 하기</h2>
-            <QR url={window.location.origin} size={200} />
-            <p className="muted small">카메라로 찍으면 바로 시작해요.</p>
+            <QR url={`${window.location.origin}/#/?start=daily`} size={200} />
+            <p className="muted small">카메라로 찍으면 오늘의 시드로 바로 가요.</p>
           </aside>
         </div>
       </main>

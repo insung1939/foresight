@@ -1,11 +1,12 @@
 // 서버 호출은 전부 여기서. 화면은 이 함수들만 쓴다.
 // 개발: vite 가 /api → http://localhost:8000 으로 넘긴다. 배포: VITE_API_URL.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { deviceId } from "./device";
 import type { AskOut, Board, Coach, Day, Final, Market, Meta, Mode, RunOut, Trade } from "./types";
 
 const BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? "/api").replace(/\/$/, "");
 const TIMEOUT_MS = 30_000;
+const WAKE_MS = 75_000; // 무료 서버가 잠들어 있으면 깨어나는 데 30초 넘게 걸린다 → 첫 화면 조회·새 판 만들기는 넉넉히 기다린다
 
 export class ApiError extends Error {
   constructor(
@@ -58,7 +59,7 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown; t
 async function once<T>(path: string, init?: { method?: string; body?: unknown; timeout?: number; device?: string }): Promise<T> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) throw new ApiError("offline", "인터넷 연결이 끊겨 있어요.");
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), init?.timeout ?? TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), init?.timeout ?? ((init?.method ?? "GET") === "GET" ? WAKE_MS : TIMEOUT_MS));
   try {
     const res = await fetch(`${BASE}${path}`, {
       method: init?.method ?? "GET",
@@ -90,7 +91,7 @@ async function once<T>(path: string, init?: { method?: string; body?: unknown; t
 
 export const api = {
   newRun: (mode: Mode, markets?: Market[], nickname?: string | null, char = "office", weeks?: number, device?: string) =>
-    call<RunOut>("/v1/runs", { method: "POST", device, body: { mode, markets: markets ?? null, nickname: nickname || null, char, weeks: weeks ?? null } }),
+    call<RunOut>("/v1/runs", { method: "POST", device, timeout: WAKE_MS, body: { mode, markets: markets ?? null, nickname: nickname || null, char, weeks: weeks ?? null } }),
   skip: (id: string, weeks = 4, t?: number) => call<RunOut>(`/v1/runs/${id}/skip`, { method: "POST", body: { weeks, t } }),
   ask: (id: string, question: string, k?: string) => call<AskOut>(`/v1/runs/${id}/ask`, { method: "POST", body: { question, k: k ?? null }, timeout: 60_000 }),
   vote: (logId: number, vote: 1 | -1) => call<{ ok: boolean }>(`/v1/ai/${logId}/feedback`, { method: "POST", body: { vote } }),
@@ -117,15 +118,19 @@ export type Async<T> =
   | { status: "error"; error: ApiError; retry: () => void }
   | { status: "ready"; data: T; reload: () => void };
 
-/** 로딩 · 느림(3초+, Render 무료 서버가 깨어나는 중) · 오류 · 완료 */
-export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): Async<T> {
+/** 로딩 · 느림(3초+, Render 무료 서버가 깨어나는 중) · 오류 · 완료.
+ *  refresh 만 바뀌면(주기적 새로고침) 보이던 내용을 지우지 않고 뒤에서 바꿔 끼운다 — 깜빡임 없음 */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], refresh = 0): Async<T> {
   const [state, setState] = useState<Async<T>>({ status: "loading", slow: false });
   const [nonce, setNonce] = useState(0);
   const retry = useCallback(() => setNonce((n) => n + 1), []);
 
+  const seen = useRef(refresh);
   useEffect(() => {
     let alive = true;
-    setState({ status: "loading", slow: false });
+    const quiet = seen.current !== refresh;
+    seen.current = refresh;
+    if (!quiet) setState({ status: "loading", slow: false });
     const slow = setTimeout(() => {
       if (alive) setState((s) => (s.status === "loading" ? { status: "loading", slow: true } : s));
     }, 3000);
@@ -134,7 +139,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): Async<T> {
         if (alive) setState({ status: "ready", data, reload: retry });
       })
       .catch((error: ApiError) => {
-        if (alive) setState({ status: "error", error, retry });
+        if (alive) setState((s) => (quiet && s.status === "ready" ? s : { status: "error", error, retry }));
       })
       .finally(() => clearTimeout(slow));
     return () => {
@@ -142,7 +147,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): Async<T> {
       clearTimeout(slow);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, nonce]);
+  }, [...deps, nonce, refresh]);
 
   return state;
 }

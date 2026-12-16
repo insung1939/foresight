@@ -229,12 +229,12 @@ function QuickTrade({ v, a, orders, onOrder }: { v: View; a: Asset; orders: Orde
             <p className="inline-alert">{why}</p>
           ) : (
             <div className="qt-row">
-              {amounts.map((x) => (
-                <button key={x} className="qt-btn buy" disabled={qtyFor(x) < 1} onClick={() => onOrder({ k: a.k, q: qtyFor(x) })}>
+              {amounts.map((x, i) => (
+                <button key={x} className={`qt-btn buy ${i === amounts.length - 1 ? "strong" : ""}`} disabled={qtyFor(x) < 1} onClick={() => onOrder({ k: a.k, q: qtyFor(x) })}>
                   {won(x)}어치
                 </button>
               ))}
-              <button className="qt-btn buy strong" onClick={() => onOrder({ k: a.k, q: maxBuy(v, p, a) })}>
+              <button className={`qt-btn buy ${amounts.length ? "" : "strong"}`} onClick={() => onOrder({ k: a.k, q: maxBuy(v, p, a) })}>
                 남은 돈 전부
               </button>
             </div>
@@ -414,6 +414,7 @@ export function WeekModal({ week, before, after, mile, onNext }: { week: Week | 
             ))}
           </ul>
         )}
+        {!!week.salary && <p className="rc-luck big">💰 월급 +{won(week.salary)}이 들어왔어요</p>}
         {week.luck && (
           <motion.p className="rc-luck big" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.5, type: "spring" }}>
             {week.luck.icon} {week.luck.text}

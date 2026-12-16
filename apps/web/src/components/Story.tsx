@@ -85,7 +85,7 @@ export function StoryIntro({ open, onClose, onManual, onStart }: { open: boolean
           ))}
         </motion.div>
       </AnimatePresence>
-      <div className="st-nav">
+      <div className={`st-nav ${last ? "last" : ""}`}>
         <div className="st-dots" aria-hidden>
           {PANELS.map((_, k) => (
             <i key={k} className={k === i ? "on" : ""} />

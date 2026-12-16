@@ -26,7 +26,7 @@ hindsight(유튜버 언급 뒤 실제 주가를 모은 서비스)의 데이터�
 |---|---|
 | 시스템 기능 설계·구현 | 팀 페이지 '시스템' · `api/app/season.py`(규칙 엔진) · `main.py`(API) · `ai.py`(코치·검증) · 테스트 `api/tests` |
 | Needs·문제 정의·시장 | 팀 페이지 'Needs'·'레퍼런스 분석'·'수익화' · `docs/redesign-plan.md` |
-| UI/UX·사용성 | 서비스 화면(모바일 우선) · 팀 페이지 'UI/UX'(11주차 용어집 대응표) · `docs/ux-log.md`(R1~R9) |
+| UI/UX·사용성 | 서비스 화면(모바일 우선) · 팀 페이지 'UI/UX'(11주차 용어집 대응표) · `docs/ux-log.md`(R1~R113) |
 | 데이터·API 활용 | 데이터 페이지 `#/data`(출처·가공·분석 4가지) · `scripts/build_season.py` |
 | 성능·보안 | 팀 페이지 '성능·보안' · `api/app/ops.py` · 데이터 페이지 '응답 속도' |
 | 팀 페이지·배포·시연 | 팀 페이지 `#/team` · `docs/deploy.md` · Swagger `/docs` |
@@ -74,6 +74,6 @@ cd api && ../.venv/bin/uvicorn app.main:app --port 8000 --reload   # Swagger: ht
 cd apps/web && npm run dev                                          # http://localhost:5175
 cd apps/web && npm run dev:lan                                      # 같은 와이파이의 휴대폰에서 http://<이 컴퓨터 IP>:5175
 
-# 테스트 47개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절, 코드네임 뒤 이름 꼬리 지우기)
+# 테스트 50개(미래 가격·진짜 이름·날짜 노출, 주문 규칙, 사건, 패닉셀, 캐릭터·미션·빨리 감기, ETF·전략 카드·행운·멘탈 구간, 단서 지우기, RAG 미래 문서 차단, AI 검증, 결산 검산·수수료 반영, 같은 주 중복 처리 거절, 코드네임 뒤 이름 꼬리 지우기)
 cd api && ../.venv/bin/python -m pytest -q
 ```

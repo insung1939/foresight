@@ -99,7 +99,7 @@ const TOTAL = ends[ends.length - 1];
 let st = null, t0 = null;
 
 $("#plan").innerHTML = NOTES.map((n, i) => `<div data-i="${i}"><span>${i + 1}. ${n.title}</span><span>${n.sec}초 · ~${mmss(ends[i])}</span></div>`).join("") +
-  `<div><span>합계</span><span>${mmss(TOTAL)} (5:00~5:45)</span></div>`;
+  `<div><span>합계</span><span>${mmss(TOTAL)} (15:00 안)</span></div>`;
 $("#qa").innerHTML = `<h1>예상 질문 (Q 로 닫기)</h1><dl>${QA.map(([q, a]) => `<dt>Q. ${esc(q)}</dt><dd>${esc(a)}</dd>`).join("")}</dl>`;
 
 function show(d) {
@@ -159,8 +159,8 @@ function tick() {
   if (!t0) return;
   const s = Math.floor((Date.now() - t0) / 1000);
   $("#timer").textContent = mmss(s);
-  $("#timer").classList.toggle("warn", s > 300 && s <= 345);
-  $("#timer").classList.toggle("over", s > 345);
+  $("#timer").classList.toggle("warn", s > 840 && s <= 900);
+  $("#timer").classList.toggle("over", s > 900);
   if (st) {
     const goal = ends[st.cur] || 0, start = goal - (NOTES[st.cur]?.sec || 0), diff = s - goal;
     const cls = s > goal ? "late" : s < start ? "early" : "";

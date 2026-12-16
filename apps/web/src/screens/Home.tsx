@@ -33,7 +33,7 @@ export default function Home() {
   const [weeks, setWeeks] = useState<number>(() => (read<number>("ant:weeks") === 24 ? 24 : 12));
   // 처음 온 사람에게는 이야기(오프닝)를 한 번 저절로 보여 주고, 끝에서 게임 방법·첫 출근으로 잇는다
   // (교수님 피드백 '이미지 → 스토리·시나리오', 현장 후기 '게임을 이해하기 어렵다')
-  const [story, setStory] = useState(() => !read("ant:story") && !read<string>(KEYS.run));
+  const [story, setStory] = useState(() => !read("ant:story") && !read<string>(KEYS.run) && !query().start);
   const [manual, setManual] = useState(false);
   const [pro, setPro] = usePro();
   const board = useAsync(() => api.board(), []);
@@ -55,7 +55,7 @@ export default function Home() {
     // 하던 판이 있으면 한 번 더 눌러야 새 판(실수로 덮어쓰지 않게 — Confirmation Pattern)
     if (cont && Date.now() - sure.current > 6000) {
       sure.current = Date.now();
-      toast(`하던 판(${cont.view.t + 1}주차)이 있어요. 새 판을 하려면 한 번 더 눌러 주세요`, { tone: "warn" });
+      toast(`하던 판(${cont.view.t + 1}주차)이 있어요. 새 판을 하려면 한 번 더 눌러 주세요${cont.view.mode === "daily" && mode === "daily" && cont.view.t > 0 ? ". 순위에는 처음 하던 판만 올라가요" : ""}`, { tone: "warn" });
       return;
     }
     setBusy(mode);
@@ -105,7 +105,7 @@ export default function Home() {
               ) : (
                 <>
                   <button className={`btn ${cont ? "ghost" : "primary"} block`} onClick={() => setPick("daily")} disabled={!!busy}>
-                    {playedToday ? "오늘의 시드 다시 하기(순위엔 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 5분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
+                    {playedToday ? "오늘의 시드 다시 하기(순위에는 첫 판만)" : `🗓️ 오늘의 시드 도전 · 12주(약 5분)${p.streak ? ` · 🔥${p.streak}일 연속` : ""}`}
                   </button>
                   <div className="mode-sw" role="radiogroup" aria-label="게임 난이도" data-ux="Progressive Disclosure · Mode">
                     <button role="radio" aria-checked={!pro} className={!pro ? "on" : ""} onClick={() => setPro(false)}>

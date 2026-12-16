@@ -92,7 +92,7 @@ export function ArchMap() {
         ))}
       </div>
       <div className="arch-side">
-        <span>⚙️ GitHub Actions</span> 매주 데이터 갱신(품질 관문) · 올릴 때마다 테스트 · 10분마다 상태 점검
+        <span>⚙️ GitHub Actions</span> 매주 데이터 갱신(품질 관문) · 올릴 때마다 테스트 · 주기적 상태 점검
       </div>
       <table className="tbl">
         <thead>
@@ -104,7 +104,7 @@ export function ArchMap() {
         <tbody>
           <tr>
             <td>서버가 잠들어 있음(무료 서버 첫 요청)</td>
-            <td>화면이 1.5 → 3 → 6초 자동 재시도 + &lsquo;깨우는 중&rsquo; 안내, 10분 점검이 깨워 둠</td>
+            <td>화면이 1.5 → 3 → 6초 자동 재시도 + &lsquo;깨우는 중&rsquo; 안내(깨어날 때까지 기다림)</td>
           </tr>
           <tr>
             <td>DB 순간 끊김</td>

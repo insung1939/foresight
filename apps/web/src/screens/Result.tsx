@@ -176,17 +176,17 @@ function Body({ f, id }: { f: Final; id: string }) {
         <p className="res-line">{gradeLine(f)}</p>
         {f.audit?.ok && (
           <details className="audit" data-ux="Progressive Disclosure · Trust">
-            <summary>🧮 검산 완료 · 계산이 맞는지 서버가 두 번 셌어요</summary>
+            <summary>🧮 검산 완료 · 계산이 맞는지 처음부터 다시 세어 봤어요</summary>
             <ul>
               <li>
                 번 돈 = 최종 자산 {won(f.value)} − 넣은 돈 {won(f.deposits)} = <b>{f.audit.profit > 0 ? "+" : ""}{won(f.audit.profit)}</b>
               </li>
               <li>
-                수익률 {pct(f.ret)} = 주별 수익률 {f.weeks.length}개를 이어 곱한 값 <b>{pct(f.audit.ret.recalc)}</b> ✓
+                수익률 {pct(f.ret)} = {f.audit.trades !== undefined ? `거래 기록 ${f.audit.trades}건을 1주차부터 다시 계산한 값` : `주별 수익률 ${f.weeks.length}개를 이어 곱한 값`} <b>{pct(f.audit.ret.recalc)}</b> ✓
                 {Math.abs(f.audit.profit / f.deposits - f.ret) > 0.003 && " (월급·사건으로 중간에 들어오고 나간 돈은 수익으로 치지 않아요. 늦게 들어온 돈은 덜 굴렸으니, 번 돈 ÷ 넣은 돈과 조금 달라요)"}
               </li>
-              <li>최종 자산 = 현금 + 가진 종목 × 마지막 주 값을 다시 더해도 <b>{won(f.audit.value.recalc)}</b> ✓</li>
-              <li>등급은 순위로 정해요: 1등 A · 2등 B · 3등 C</li>
+              <li>{f.audit.trades !== undefined ? `매주 자산 ${f.weeks.length}번이 모두 같고, 최종 자산도` : "최종 자산 = 현금 + 가진 종목 × 마지막 주 값을 다시 더해도"} <b>{won(f.audit.value.recalc)}</b> ✓</li>
+              <li>등급은 순위로 정해요: 1등 A(+10% 넘게 벌면 S) · 2등 B · 3등은 벌었으면 B, 잃었으면 C · 그 아래는 벌었으면 C, 잃었으면 D·F</li>
             </ul>
           </details>
         )}
@@ -313,9 +313,9 @@ function Body({ f, id }: { f: Final; id: string }) {
             </>
           ) : f.mode === "daily" ? (
             <p>
-              <b>이 기기로 오늘 이미 순위에 오른 판이 있어요.</b>
+              <b>순위에는 오늘 이 기기로 처음 한 판만 올라가요.</b>
               <br />
-              <span className="muted small">오늘의 시드는 기기당 첫 완주만 순위에 올라가요. 이번 판은 기록·별만 남아요.</span>
+              <span className="muted small">같은 시장을 미리 보고 다시 하면 유리하니까요. 이번 판은 기록·별만 남아요.</span>
             </p>
           ) : (
             <p>

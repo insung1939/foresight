@@ -181,7 +181,7 @@ export interface Final {
   len: number;
   place?: { rank: number; total: number; top: number } | null;
   /** 검산: 서버가 결산 숫자를 다른 방법으로 다시 계산해 대조한 결과 */
-  audit?: { ok: boolean; profit: number; ret: { shown: number; recalc: number; ok: boolean }; value: { shown: number; recalc: number; ok: boolean } };
+  audit?: { ok: boolean; profit: number; trades?: number; ret: { shown: number; recalc: number; ok: boolean }; value: { shown: number; recalc: number; ok: boolean } };
   id?: string;
   nickname?: string | null;
   mode?: Mode;

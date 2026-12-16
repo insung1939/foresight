@@ -378,7 +378,7 @@ code { font-size: 0.88em; background: var(--surface-2); padding: 1px 6px; border
 .choice b { font-size: 16px; }
 .choice span { font-size: 13px; color: var(--muted); }
 
-.week { display: grid; gap: 12px; text-align: center; }
+.week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; text-align: center; }
 .wk-ret { font-size: 52px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .week.good .wk-ret { text-shadow: 0 6px 30px color-mix(in srgb, var(--up) 35%, transparent); }
 .wk-val { color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -387,7 +387,8 @@ code { font-size: 0.88em; background: var(--surface-2); padding: 1px 6px; border
 .wk-mine { display: grid; gap: 4px; background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 12px; text-align: left; font-size: 14px; }
 .wk-mine li { display: flex; justify-content: space-between; }
 .wk-rank { text-align: left; }
-.wk-rank ol { display: grid; gap: 4px; }
+.wk-rank ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.wk-rank li .delta { flex: none; }
 .wk-rank li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; font-size: 14px; }
 .wk-rank li.me { background: var(--surface-2); font-weight: 800; outline: 2px solid var(--brand); }
 .wk-rank li span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -899,6 +900,11 @@ span.code-chip { display: inline-flex; align-items: center; }
 .st-dots i { width: 8px; height: 8px; border-radius: 99px; background: rgba(255,255,255,.35); transition: .3s; }
 .st-dots i.on { width: 22px; background: #ffb36b; }
 .st-end { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 600px) { /* 마지막 장은 버튼이 둘 → 한 줄에 나란히(글자를 가리지 않게) */
+  .st-nav.last .st-dots { display: none; }
+  .st-nav.last .st-end { flex: 1; flex-wrap: nowrap; }
+  .st-nav.last .btn { flex: 1; padding: 0 8px; white-space: nowrap; font-size: 15px; }
+}
 .story .btn.ghost { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.35); }
 .epilogue { margin: 18px auto 0; max-width: 560px; border-radius: 20px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(40,20,90,.12); }
 .epilogue img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
@@ -1130,3 +1136,7 @@ span.code-chip { display: inline-flex; align-items: center; }
   .hud-in .mental.compact .bar { display: none; }
   .hud-val b { font-size: 14px; }
 }
+
+/* 보라 버튼 안의 ▲▼ 숫자는 흰색(빨강·파랑은 보라 위에서 안 읽힌다) */
+.btn.primary .delta { color: #fff; }
+.sp-snd { display: flex; justify-content: center; }

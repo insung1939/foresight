@@ -230,10 +230,25 @@ export function Modal({ open, children, label }: { open: boolean; children: Reac
   useEffect(() => {
     if (!open) return;
     document.body.classList.add("noscroll");
+    const prev = document.activeElement as HTMLElement | null;
+    // 탭 키가 창 밖(뒤 화면)으로 나가지 않게
+    const onKey = (e: KeyboardEvent) => {
+      const f = ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, summary, [tabindex]:not([tabindex="-1"])');
+      if (e.key !== "Tab" || !f?.length) return;
+      const [first, end] = [f[0], f[f.length - 1]];
+      const inside = ref.current!.contains(document.activeElement);
+      if (e.shiftKey ? document.activeElement === first || !inside : document.activeElement === end || !inside) {
+        e.preventDefault();
+        (e.shiftKey ? end : first).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
     const t = window.setTimeout(() => ref.current?.querySelector<HTMLElement>("[data-autofocus], button")?.focus(), 60);
     return () => {
       window.clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
       document.body.classList.remove("noscroll");
+      prev?.focus?.();
     };
   }, [open]);
   return (
@@ -323,7 +338,7 @@ export function Loading({ slow, label = "불러오는 중…" }: { slow?: boolea
       <div className="ant-walk" aria-hidden>
         🐜
       </div>
-      <p className="muted">{slow ? "서버를 깨우는 중이에요. 처음 접속하면 30초쯤 걸려요." : label}</p>
+      <p className="muted">{slow ? "서버를 깨우는 중이에요. 처음 접속하면 1분까지 걸릴 수 있어요." : label}</p>
       <div className="loading-skel" aria-hidden>
         <Skeleton h={64} r={16} />
         <Skeleton h={64} r={16} />

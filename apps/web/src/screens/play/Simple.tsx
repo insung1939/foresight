@@ -3,7 +3,7 @@
 // 지운 기능은 없다: 피드·차트·전략 카드·공매도는 고수 모드(4개 탭)에, 종목 전체·라이벌·미션은 한 번 더 누르면 나온다.
 import { motion } from "motion/react";
 import { type ReactNode } from "react";
-import { Delta, Money } from "../../components/ui";
+import { Delta, Money, SoundToggle } from "../../components/ui";
 import { views, won } from "../../lib/format";
 import type { Asset, View } from "../../lib/types";
 import { canBuy, maxBuy, orderVerb, preview, type Order } from "./logic";
@@ -58,6 +58,8 @@ function question(v: View, orders: Order[]): { a: Asset; q: ReactNode; opts: Opt
   const byK = Object.fromEntries(v.assets.map((a) => [a.k, a]));
   const amt = unitOf(v);
   const qtyFor = (a: Asset) => Math.min(maxBuy(v, p, a), Math.round(amt / (a.price * (1 + v.fees[a.market].buy))));
+  // 현금이 모자라면 버튼에 적힌 금액만큼 못 산다 → 글자도 '남은 돈'으로
+  const amtText = (a: Asset) => (qtyFor(a) * a.price < amt * 0.85 && maxBuy(v, p, a) <= qtyFor(a) ? "남은 돈으로" : won(amt));
   const buyOk = (a: Asset | undefined): a is Asset => !!a && !a.locked && canBuy(v, p, a) === null && qtyFor(a) >= 1;
   const longs = v.pos
     .filter((x) => !x.short && x.qty > 0 && byK[x.k])
@@ -83,7 +85,7 @@ function question(v: View, orders: Order[]): { a: Asset; q: ReactNode; opts: Opt
       ),
       opts: [
         ...(held >= 2 ? [{ label: "절반 팔기", tone: "sell" as const, o: { k: a.k, q: -Math.floor(held / 2) } }] : []),
-        ...(buyOk(a) ? [{ label: `${won(amt)} 더 사기`, tone: "buy" as const, o: { k: a.k, q: qtyFor(a) } }] : []),
+        ...(buyOk(a) ? [{ label: `${amtText(a)} 더 사기`, tone: "buy" as const, o: { k: a.k, q: qtyFor(a) } }] : []),
         { label: "그대로 둘래요", tone: "ghost" },
       ],
     };
@@ -98,8 +100,8 @@ function question(v: View, orders: Order[]): { a: Asset; q: ReactNode; opts: Opt
       </>
     ),
     opts: [
-      ...(buyOk(hot) ? [{ label: `${hot.code} ${won(amt)} 사기`, tone: "buy" as const, o: { k: hot.k, q: qtyFor(hot) } }] : []),
-      ...(!longs.length && buyOk(etf) ? [{ label: `📊 시장 전체 ${won(amt)} 사기`, tone: "buy" as const, o: { k: etf.k, q: qtyFor(etf) } }] : []),
+      ...(buyOk(hot) ? [{ label: `${hot.code} ${amtText(hot)} 사기`, tone: "buy" as const, o: { k: hot.k, q: qtyFor(hot) } }] : []),
+      ...(!heldK.has(v.etf) && buyOk(etf) ? [{ label: `📊 시장 전체 ${amtText(etf)} 사기`, tone: "buy" as const, o: { k: etf.k, q: qtyFor(etf) } }] : []),
       { label: longs.length ? "안 살래요" : "이번 주는 쉬기", tone: "ghost" },
     ],
   };
@@ -190,7 +192,7 @@ export function WeekCard({
         <button className="wc-yt" onClick={() => onOpen(qs.a.k)} aria-label={`${qs.a.code} 자세히: ${h.t}`}>
           <span>📺 &ldquo;{h.t}&rdquo;</span>
           <small>
-            {h.ch} · 조회 {views(h.v)}
+            <b>{qs.a.code}</b> 영상 · {h.ch} · 조회 {views(h.v)}
           </small>
         </button>
       )}
@@ -254,6 +256,7 @@ export function StatusRow({ v, onRivals, onMissions }: { v: View; onRivals: () =
   const goal = v.goal && v.rivals[v.goal.i];
   const gap = goal ? v.twr - goal.twr : 0;
   return (
+    <>
     <div className="sp-status">
       <button onClick={onRivals} data-ux="Leaderboard · Progressive Disclosure">
         <span aria-hidden>🏁</span>
@@ -281,13 +284,16 @@ export function StatusRow({ v, onRivals, onMissions }: { v: View; onRivals: () =
         </span>
       </button>
     </div>
+    <p className="sp-snd">
+      <SoundToggle />
+    </p>
+    </>
   );
 }
 
 /** 종목 전체: 접어 두고, 열면 한 줄씩(이름 · 지난주 · 유튜브 언급) */
 export function AllStocks({ v, orders, open, onClose, onOpen }: { v: View; orders: Order[]; open: boolean; onClose: () => void; onOpen: (k: string) => void }) {
   if (!open) return null;
-  const p = preview(v, orders);
   const list = [...v.assets].sort((a, b) => Number(a.locked) - Number(b.locked) || Number(b.k === v.etf) - Number(a.k === v.etf) || b.hype - a.hype);
   return (
     <section className="sp-sec" aria-labelledby="all-h" id="all-stocks">
@@ -304,7 +310,7 @@ export function AllStocks({ v, orders, open, onClose, onOpen }: { v: View; order
           <p className="muted small sp-note">가격은 지난주 마지막 날 값 · 이름은 끝나면 공개돼요</p>
           <ul className="sp-list" data-tour="market">
             {list.map((a) => {
-              const held = p.qty[a.k];
+              const held = v.pos.find((x) => x.k === a.k && !x.short)?.qty; // 담기만 한 주문은 아직 보유가 아니다
               const pend = orders.find((o) => o.k === a.k);
               return (
                 <li key={a.k}>
