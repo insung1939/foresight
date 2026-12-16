@@ -434,3 +434,4 @@ html:not(.stack) .resx { min-height: 500px; } html:not(.stack) .resx .fomo, html
 .base { border-top: 2px dashed var(--line); padding-top: 14px; } .base p { font-size: 17px; font-weight: 700; color: var(--sub); } .base small { color: var(--mute); }
 .base ul { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 8px; } .base li { font-size: 17px; font-weight: 700; color: var(--sub); white-space: nowrap; } .base b { display: block; font-size: 32px; font-weight: 900; color: var(--violet); }
 html:not(.stack) #demo.focus .phone { transform: scale(.94); } html:not(.stack) #demo.focus .phone.now { transform: scale(1); }
+html:not(.stack) .sw span small { font-size: 18px; margin: 6px 0 8px; }
