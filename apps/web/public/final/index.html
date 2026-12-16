@@ -108,7 +108,7 @@
       <ol class="needs">
         <li data-in="1"><p class="nq">“유튜버 말, 믿어도 돼?”</p><p class="na">→ 유튜버 <b data-b="pack.channels">46</b>명이 <b>라이벌</b></p></li>
         <li data-in="2"><p class="nq">“내 돈 안 잃고 확인하고 싶다”</p><p class="na">→ 가상 1,000만 원 · <b>실제 과거 가격</b></p></li>
-        <li data-in="3"><p class="nq">“몇 달씩 기다리기 싫다”</p><p class="na">→ <b>12주를 5분</b>에</p></li>
+        <li data-in="3"><p class="nq">“몇 달씩 기다리기 싫다”</p><p class="na">→ <b>12주를 5분 안</b>에</p></li>
       </ol>
     </div>
   </section>
@@ -133,7 +133,7 @@
         <p class="q">+15% 급등한 다음 주</p>
         <div class="mega"><span data-b="momentum.afterJump.win|pct0" data-count="46" data-suf="%">46%</span><small>가 올랐다</small></div>
         <div id="dotgrid" class="dotgrid" aria-hidden="true"></div>
-        <p class="a">아무 주나(<span data-b="all.win|pct0">46%</span>)와 <b>같다</b> — 급등은 신호가 아니다</p>
+        <p class="a">아무 주나(<span data-b="all.win|pct0">46%</span>)와 <b>같다</b></p>
       </div>
     </div>
     <p class="punch sm ctr" data-in="3">그럼 직접 판단하면 다를까? → <b>그때로 돌아가 해 본다</b></p>
@@ -345,10 +345,10 @@
 <section class="slide" id="nfr" data-title="비기능 요구사항" data-tag="13 · 비기능 요구사항 — 측정값 기준">
     <h2><span class="grad">비기능 요구사항</span> 측정 결과</h2>
     <div class="nfr">
-      <div class="card nf hl" data-in="1"><p class="nh">⚡ 속도</p><div class="nbig"><b>18.4 → <span data-b="ask.p50|sec">4.1</span><small>초</small></b><small>AI 답</small></div><ul><li>가벼운 모델 먼저</li><li>생각 단계 최소 · 12초 제한</li><li>3D 방 첫 멈춤 6 → 0.8초</li></ul></div>
+      <div class="card nf hl" data-in="1"><p class="nh">⚡ 속도</p><div class="nbig"><b>18.4 → <span data-b="ask.p50|sec">4.1</span><small>초</small></b><small>AI 답</small></div><ul><li>가벼운 모델 먼저</li><li>생각 단계 최소 · 모델당 12초 제한</li><li>3D 방 첫 멈춤 6 → 0.8초</li></ul></div>
       <div class="card nf" data-in="2"><p class="nh">🧪 신뢰성</p><div class="nbig"><b>50</b><small>자동 테스트</small></div><ul><li>올릴 때마다 CI</li><li>동시 질문 30명 오류 9 → 0 <small>모의</small></li></ul></div>
       <div class="card nf" data-in="2"><p class="nh">🙂 사용성</p><div class="nbig"><b data-b="ux.modes.daily.rate|pct0">71%</b><small>12주 완주율</small></div><ul><li>모바일 반응형</li><li>매주 질문 하나</li></ul></div>
-      <div class="card nf" data-in="3"><p class="nh">🔐 보안·비용</p><div class="nbig"><b>0<small>원</small></b><small>운영비 · 개인정보</small></div><ul><li>키는 서버에만</li><li>요청 한도 · 보안 헤더</li></ul></div>
+      <div class="card nf" data-in="3"><p class="nh">🔐 보안·비용</p><div class="nbig"><b>0<small>원</small></b><small>운영비</small></div><ul><li>개인정보 안 받음 · 키는 서버에만</li><li>요청 한도 · 보안 헤더</li></ul></div>
     </div>
   </section>
 
@@ -362,12 +362,12 @@
           <tr data-in="1"><td>“응답 시간을 측정하고 줄여라”</td><td>응답 속도</td><td><b>18.4 → <span data-b="ask.p50|sec">4.1</span>초</b></td></tr>
           <tr data-in="1"><td>“짓궂은 질문으로 AI를 시험하라”</td><td>신뢰성</td><td>금지한 답 <b>0 / 30개</b></td></tr>
           <tr data-in="1"><td>“데이터가 잘못돼도 멈추지 않게”</td><td>안정성</td><td>수동 → <b>매주 자동</b></td></tr>
-          <tr data-in="1"><td>“숫자를 검산하라”</td><td>정확성</td><td>버그 <b>2 → 0</b></td></tr>
+          <tr data-in="1"><td>“숫자를 검산하라”</td><td>정확성</td><td>버그 <b>2건</b> 수정</td></tr>
         </tbody>
       </table>
       <div class="card judge" data-in="2">
         <p class="nh">🧑‍⚖️ 서브에이전트 독립 심사</p>
-        <p class="jd">채점 기준만 받은 <b>다른 AI</b>가 찾고, 사람이 고쳤다</p>
+        <p class="jd">채점 기준만 받은 <b>다른 AI</b>가 찾은 문제를 확인하고 고쳤다</p>
         <ul class="ai-l">
           <li><b>수수료</b>가 수익률에 안 잡힘 → 고침</li>
           <li>같은 주 <b>두 번 처리</b> → 거절</li>
@@ -390,12 +390,13 @@
         <div class="mega"><span id="ytbeat-n">14/22</span></div>
         <p class="a">유튜버 <b>3명 모두</b> 이긴 판</p>
         <div id="ytbeat" class="stackbar"></div>
-        <p class="a2">매주 화제 1위만 사면 <b>21%</b> <small>2,000판 계산</small></p>
+        <div class="base"><p>같은 규칙으로 계산한 2,000판 <small>시장은 다름</small></p>
+          <ul><li><b>21%</b>화제 1위만</li><li><b>23%</b>안 사기</li><li><b>40%</b>코스피 ETF</li></ul></div>
       </div>
       <div class="card" data-in="1">
-        <p class="q">급등 종목을 따라 산 횟수별 수익률</p>
+        <p class="q">화제·급등 종목을 산 횟수별 수익률</p>
         <ul id="fomo" class="fomo"></ul>
-        <p class="a2"><small>중앙값 · 표본이 작아 경향만</small></p>
+        <p class="a2"><small>중앙값 · 원인이 아니라 경향 · 표본 작음</small></p>
       </div>
       <div class="card" data-in="1">
         <p class="q">완주율 · 걸린 시간</p>
@@ -418,7 +419,7 @@
       <div class="lim" data-in="1">
         <ul class="lims big">
           <li><b>데이터 <span data-b="pack.weeks">68</span>주</b><span>한 가지 시장 국면</span></li>
-          <li><b>동시 접속 30명까지 확인</b><span>AI는 무료 한도</span></li>
+          <li><b>동시 30명까지 확인</b><span>AI 질문은 모의 시험</span></li>
           <li><b>AI 검색 자료는 일부</b><span>영상 제목 <span data-b="quality.ragTotal">10,142</span>건 중 <span data-b="quality.ragIndexed">4,026</span>건</span></li>
           <li><b>재무 정보 없음</b><span>유튜브 화제 · 가격만으로 판단</span></li>
           <li><b>첫 판 완주 <span data-b="ux.modes.practice.rate|pct0">25%</span></b><span>시험하며 연 판도 포함</span></li>
