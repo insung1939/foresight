@@ -8,14 +8,21 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: API 상태 점검
         run: |
-          for i in 1 2 3; do
-            body=$(curl -sS --max-time 60 https://foresight-api-yda3.onrender.com/v1/health) && break
-            sleep 20
+          # 깃허브 공용 IP 라 Render 앞단이 가끔 'Too Many Requests'(429)를 돌려준다(우리 서버 응답 아님).
+          # 200 + JSON 이 올 때까지 간격을 늘려 5번 시도하고, 끝내 안 되면 그때만 실패로 본다.
+          body=""
+          for wait in 15 30 45 60 0; do
+            code=$(curl -sS -o body.txt -w '%{http_code}' --max-time 60 https://foresight-api-yda3.onrender.com/v1/health || echo 000)
+            echo "HTTP $code"
+            if [ "$code" = 200 ]; then body=$(cat body.txt); break; fi
+            cat body.txt 2>/dev/null; echo
+            sleep $wait
           done
+          [ -n "$body" ] || { echo "API 가 5번 모두 정상 응답하지 않음"; exit 1; }
           echo "$body"
           echo "$body" | python3 -c "
           import json, sys
@@ -24,4 +31,9 @@ jobs:
           assert not h.get('stale'), f\"데이터가 오래됨: 마지막 주 {h['data']['lastWeek']}\"
           print('정상')"
       - name: 화면
-        run: test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://foresight-rho-teal.vercel.app/)" = 200
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://foresight-rho-teal.vercel.app/)
+            echo "HTTP $code"; [ "$code" = 200 ] && exit 0; sleep 20
+          done
+          exit 1
